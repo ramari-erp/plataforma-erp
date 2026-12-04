@@ -24,6 +24,10 @@ const S = __dirname, R = path.resolve(__dirname, '../..'), OUT = process.env.SAL
     await pg.click('#btn-renglon-venta'); await pg.selectOption(`${r} >> nth=1 >> [name=calidad]`, 'Sucio');
     await pg.fill(`${r} >> nth=1 >> [name=cantidad]`, '50'); await pg.fill(`${r} >> nth=1 >> [name=precio]`, '24');
     await pg.fill('[name=kg_bascula]', '7850');
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVR4nGNk+M/wn4GBgYGJAQoYGQAoNQIEfZ1ZKgAAAABJRU5ErkJggg==', 'base64');
+    await pg.setInputFiles('#form-venta [name=foto_pesada]', [{ name: 'ticket1.png', mimeType: 'image/png', buffer: png }, { name: 'ticket2.png', mimeType: 'image/png', buffer: png }]);
+    console.log(nombre, 'miniaturas nuevas:', await pg.$$eval('#miniaturas-pesada img', (x) => x.length));
+    await pg.click('#miniaturas-pesada [data-quitar-foto="n:1"]');
     await pg.fill('#facturas-venta [name=f_numero]', 'A-101'); await pg.fill('#facturas-venta [name=f_monto]', '150000');
     await pg.click('#btn-factura'); await pg.fill('#facturas-venta tr:nth-child(2) [name=f_numero]', 'B-55'); await pg.selectOption('#facturas-venta tr:nth-child(2) [name=f_empresa]', '2'); await pg.fill('#facturas-venta tr:nth-child(2) [name=f_monto]', '40000');
     console.log(nombre, 'kg repartidos:', await pg.$$eval('.kg-repartido', (x) => x.map((e) => e.textContent).join(' / ')));
@@ -36,9 +40,12 @@ const S = __dirname, R = path.resolve(__dirname, '../..'), OUT = process.env.SAL
     await pg.screenshot({ path: `${OUT}/${nombre}-venta-huevo.png`, fullPage: true });
     await pg.click('#form-venta button[type=submit]'); await pg.waitForTimeout(300);
     console.log(nombre, 'enviada:', JSON.stringify(await pg.evaluate(() => window.__venta)));
+    console.log(nombre, 'fotos subidas:', JSON.stringify(await pg.evaluate(() => [window.__subidas, window.__fotos])));
+    await pg.click('[data-fotos="1"]'); await pg.waitForSelector('#historial-ventas .foto-pesada'); console.log(nombre, 'fotos en historial:', await pg.$$eval('#historial-ventas .foto-pesada', (x) => x.length));
     await pg.click('[data-ver-venta="1"]'); await pg.waitForSelector('#historial-ventas .tabla-detalle');
     console.log(nombre, 'historial:', (await pg.textContent('#historial-ventas')).replace(/\s+/g, ' ').slice(0, 520));
     await pg.click('[data-editar-venta="1"]'); await pg.waitForSelector('form.editando'); await pg.waitForTimeout(200);
+    await pg.waitForTimeout(300); console.log(nombre, 'fotos guardadas al editar:', await pg.$$eval('#miniaturas-pesada img', (x) => x.length));
     console.log(nombre, 'editar facturas:', await pg.$$eval('#facturas-venta [name=f_numero]', (x) => x.map((e) => e.value).join(',')), 'bascula', await pg.inputValue('[name=kg_bascula]'), await pg.$$eval('.kg-repartido', (x) => x.map((e) => e.textContent).join(' / ')));
     console.log(nombre, 'editar:', await pg.textContent('#titulo-venta'), '| anticipo', await pg.inputValue('[name=anticipo]'), '| renglones', await pg.$$eval('#renglones-venta tr', (x) => x.length));
     // CERDO con cliente nuevo

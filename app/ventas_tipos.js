@@ -4,10 +4,10 @@ import { fmt } from './ui.js';
 
 // calidad: 'catalogo' = lista cerrada; 'libre' = texto con sugerencias; null = sin calidad.
 export const TIPOS = {
-  huevo:   { nombre: 'Huevo',     unidad: 'Cajas',    area: 'aves',     calidad: 'catalogo', obligaCalidad: true, destino: true, merma: 2, pesadaUnica: true },
-  cerdo:   { nombre: 'Cerdo',     unidad: 'Cerdos',   area: 'cerdos',   calidad: 'catalogo', obligaCalidad: true, muertos: true },
-  ganado:  { nombre: 'Ganado',    unidad: 'Cabezas',  area: 'ganado',   calidad: 'catalogo', obligaCalidad: true },
-  borrego: { nombre: 'Borregos',  unidad: 'Cabezas',  area: 'borregos', calidad: 'libre', obligaCalidad: true },
+  huevo:   { nombre: 'Huevo',     unidad: 'Cajas',    area: 'aves',     calidad: 'catalogo', obligaCalidad: true, fotoPesada: true, destino: true, merma: 2, pesadaUnica: true },
+  cerdo:   { nombre: 'Cerdo',     unidad: 'Cerdos',   area: 'cerdos',   calidad: 'catalogo', obligaCalidad: true, fotoPesada: true, muertos: true },
+  ganado:  { nombre: 'Ganado',    unidad: 'Cabezas',  area: 'ganado',   calidad: 'catalogo', obligaCalidad: true, fotoPesada: true },
+  borrego: { nombre: 'Borregos',  unidad: 'Cabezas',  area: 'borregos', calidad: 'libre', obligaCalidad: true, fotoPesada: true },
   berries: { nombre: 'Berries',   unidad: 'Cajas',    area: 'berries',  calidad: 'libre', presentacion: true, mermaRenglon: true,
              precioPor: [['kg', 'Por kg'], ['unidad', 'Por caja']], moneda: true, folioExterno: true, credito: true },
   general: { nombre: 'Generales', unidad: 'Cantidad', area: null,       calidad: null, producto: true,

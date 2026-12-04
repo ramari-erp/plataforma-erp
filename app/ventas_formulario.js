@@ -4,6 +4,7 @@ import { esc, fmt, hoy, aviso } from './ui.js';
 import { sesion } from './sesion.js';
 import { normalizar } from './materias.js';
 import { selectorCuenta } from './cuentas.js';
+import { reducirImagen } from './fotos.js';
 import { TIPOS, ESTADOS, UNIDADES_PRODUCTO, AREAS, numero, n2, dinero } from './ventas_tipos.js';
 
 // ---------- Formulario ----------
@@ -62,6 +63,12 @@ export function formulario(zona, especie, { clientes, destinos = new Map(), cuen
           <button type="button" class="boton boton-chico" id="btn-factura">+ Otra factura</button>
         </div>
       </div>
+
+      ${t.fotoPesada ? `<div class="caja margen-arriba" id="fotos-pesada">
+        <label>Foto de la pesada (ticket o báscula)<input type="file" name="foto_pesada" accept="image/*,application/pdf" capture="environment" multiple></label>
+        <small class="ayuda">Puedes tomar varias fotos. Se reducen antes de subirlas.</small>
+        <div class="miniaturas" id="miniaturas-pesada"></div>
+      </div>` : ''}
 
       <h3>${t.merma ? 'Cajas por granja y calidad' : t.producto ? 'Productos' : 'Detalle'}</h3>
       <div class="tabla-scroll"><table class="tabla-captura">
@@ -337,6 +344,41 @@ export function formulario(zona, especie, { clientes, destinos = new Map(), cuen
   cuerpo.innerHTML = renglon();
   actualizar();
 
+  // ---- Fotos de la pesada: las que ya tiene la venta (rutas) y las nuevas por subir (archivos) ----
+  let fotosGuardadas = [];   // [{ ruta, liga }]
+  let fotosNuevas = [];      // [{ archivo, liga }]
+  const pintarFotos = () => {
+    if (!t.fotoPesada) return;
+    const caja = form.querySelector('#miniaturas-pesada');
+    const item = (liga, i, tipo, nombre) => `<figure class="miniatura">${/\.pdf$/i.test(nombre || '') ? `<a href="${esc(liga)}" target="_blank" rel="noopener">PDF</a>` : `<a href="${esc(liga)}" target="_blank" rel="noopener"><img src="${esc(liga)}" alt="Foto de la pesada"></a>`}
+      <button type="button" class="boton boton-chico" data-quitar-foto="${tipo}:${i}">Quitar</button></figure>`;
+    caja.innerHTML = [...fotosGuardadas.map((f, i) => item(f.liga, i, 'g', f.ruta)), ...fotosNuevas.map((f, i) => item(f.liga, i, 'n', f.archivo.name))].join('')
+      || '<p class="nota">Sin foto todavía.</p>';
+  };
+  if (t.fotoPesada) {
+    form.foto_pesada.addEventListener('change', () => {
+      for (const archivo of form.foto_pesada.files) fotosNuevas.push({ archivo, liga: URL.createObjectURL(archivo) });
+      form.foto_pesada.value = '';
+      pintarFotos();
+    });
+    form.querySelector('#miniaturas-pesada').addEventListener('click', (ev) => {
+      const b = ev.target.closest('[data-quitar-foto]');
+      if (!b) return;
+      const [tipo, i] = b.dataset.quitarFoto.split(':');
+      (tipo === 'g' ? fotosGuardadas : fotosNuevas).splice(Number(i), 1);
+      pintarFotos();
+    });
+    pintarFotos();
+  }
+  // Sube las fotos nuevas y guarda la lista completa en la venta.
+  const guardarFotos = async (ventaId, cambio) => {
+    if (!t.fotoPesada || (!fotosNuevas.length && !cambio)) return;
+    const rutas = fotosGuardadas.map((f) => f.ruta);
+    for (const f of fotosNuevas) rutas.push(await api.subirFotoPesada(await reducirImagen(f.archivo)));
+    await api.fijarFotosPesada(ventaId, rutas);
+  };
+  let fotosOriginales = 0;
+
   // ---- Guardar / editar ----
   let editando = null;
   const titulo = form.querySelector('#titulo-venta');
@@ -352,6 +394,7 @@ export function formulario(zona, especie, { clientes, destinos = new Map(), cuen
     cuerpo.innerHTML = renglon();
     cuerpoFact.innerHTML = filaFactura();
     cuenta.fijar('');
+    fotosGuardadas = []; fotosNuevas = []; fotosOriginales = 0; pintarFotos();
     titulo.textContent = tituloNuevo;
     form.querySelector('button[type=submit]').textContent = 'Guardar venta';
     btnCancelar.classList.add('oculto'); btnEliminar.classList.add('oculto');
@@ -403,7 +446,9 @@ export function formulario(zona, especie, { clientes, destinos = new Map(), cuen
     const boton = form.querySelector('button[type=submit]');
     boton.disabled = true;
     try {
-      await api.guardarVenta(venta, renglones, editando?.id ?? null);
+      const idVenta = await api.guardarVenta(venta, renglones, editando?.id ?? null);
+      try { await guardarFotos(editando?.id ?? idVenta, fotosGuardadas.length !== fotosOriginales); }
+      catch (e) { aviso(`La venta se guardó, pero la foto no: ${e.message}. Edita la venta para volver a subirla.`, 'error'); }
       const cliente = form.cliente.selectedOptions[0]?.textContent;
       aviso(editando ? `Venta corregida (${cliente}).` : `Venta guardada: ${cliente}.`);
       limpiar();
@@ -428,6 +473,14 @@ export function formulario(zona, especie, { clientes, destinos = new Map(), cuen
       form.tipo_pago.value = v.tipo_pago; form.empresa.value = v.empresa_factura_id ? String(v.empresa_factura_id) : '';
       cuerpoFact.innerHTML = facturas.map((f) => filaFactura(f)).join('') || filaFactura();
       cuenta.fijar(v.cuenta_id);
+      if (t.fotoPesada) {
+        fotosNuevas = [];
+        const rutas = (await api.fotosPesadaDe([v.id]).catch(() => []))[0]?.fotos_pesada || [];
+        const ligas = await api.ligasFotosPesada(rutas).catch(() => []);
+        fotosGuardadas = rutas.map((ruta, i) => ({ ruta, liga: ligas[i] || '' }));
+        fotosOriginales = fotosGuardadas.length;
+        pintarFotos();
+      }
       if (t.pesadaUnica) form.kg_bascula.value = v.kg_bascula ?? (Number(v.kg_brutos) || '');
       form.forma_pago.value = v.forma_pago; form.anticipo.value = v.anticipo;
       if (t.merma) { form.merma_kg_caja.value = v.merma_kg_caja; mostrarDestino(); }

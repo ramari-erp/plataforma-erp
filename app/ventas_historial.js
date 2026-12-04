@@ -1,6 +1,6 @@
 // Ventas: historial con filtros, detalle de renglones y accesos a editar y cobrar.
 import { api } from './api.js';
-import { esc, fmt, errorEn } from './ui.js';
+import { esc, fmt, aviso, errorEn } from './ui.js';
 import { sesion } from './sesion.js';
 import { irACobrar, estadoFactura } from './cobranza.js';
 import { TIPOS, n2, dinero } from './ventas_tipos.js';
@@ -20,6 +20,7 @@ export async function historial(zona, especie, filtros, sigueVivo, alEditar) {
     const filas = await api.ventas({ especie, desde: filtros.desde.value, hasta: filtros.hasta.value, cliente: filtros.cliente.value || null, conSaldo: filtros.saldo.checked });
     const conFactura = filas.filter((v) => v.tipo_pago === 'factura' && Number(v.num_facturas)).map((v) => v.id);
     const facturas = conFactura.length ? await api.facturasVentas({ ventas: conFactura }).catch(() => []) : [];
+    const fotos = t.fotoPesada && filas.length ? new Map((await api.fotosPesadaDe(filas.map((v) => v.id)).catch(() => [])).map((x) => [x.id, x.fotos_pesada || []])) : new Map();
     // Cada factura con su indicador de color: pagada, pago parcial o sin pagar.
     const facturasDe = (v) => facturas.filter((f) => f.venta_id === v.id).map((f) => `<span class="factura-estado">Fact. ${esc(f.numero)} ${estadoFactura(v.forma_pago === 'contado' ? 'pagada' : f.estado)}${f.estado === 'parcial' && v.forma_pago !== 'contado' ? `<small>debe ${dinero(f.saldo, v.moneda)}</small>` : ''}</span>`).join('');
     if (!sigueVivo()) return;
@@ -47,7 +48,7 @@ export async function historial(zona, especie, filtros, sigueVivo, alEditar) {
             <td>${v.tipo_pago === 'factura' ? `${facturasDe(v) || `Factura ${esc(v.factura || '(sin número)')}`}<small>${esc(v.empresa_factura || '')}</small>${v.facturado != null && Math.abs(Number(v.facturado) - Number(v.total)) > 0.5 ? `<small class="dif-menos">facturado ${dinero(v.facturado, v.moneda)}</small>` : ''}` : 'Efectivo'}
               ${v.cuenta ? `<small>Depósito: ${esc(v.cuenta)}</small>` : ''}<small>${v.forma_pago === 'contado' ? 'De contado' : Number(v.saldo) > 0 ? `Saldo ${dinero(v.saldo, v.moneda)}${Number(v.anticipo) + Number(v.pagado) ? ` (pagado ${dinero(Number(v.anticipo) + Number(v.pagado), v.moneda)})` : ''}` : 'Crédito pagado'}</small></td>
             <td>${esc(v.capturado_por || '—')}<small>${esc(fmt.hora(v.capturado_en))}</small>${v.modificado_por ? `<small>Modificó ${esc(v.modificado_por)}</small>` : ''}</td>
-            <td class="acciones"><button type="button" class="boton boton-chico" data-ver-venta="${v.id}" aria-expanded="false">Ver</button>${puede ? `<button type="button" class="boton boton-chico" data-editar-venta="${v.id}">Editar</button>` : ''}${cobra && Number(v.saldo) > 0 ? `<button type="button" class="boton boton-chico" data-cobrar="${v.id}">Registrar pago</button>` : ''}</td>
+            <td class="acciones"><button type="button" class="boton boton-chico" data-ver-venta="${v.id}" aria-expanded="false">Ver</button>${t.fotoPesada ? ((fotos.get(v.id) || []).length ? `<button type="button" class="boton boton-chico" data-fotos="${v.id}">Pesada (${fotos.get(v.id).length})</button>` : '<small class="dif-menos">Sin foto de pesada</small>') : ''}${puede ? `<button type="button" class="boton boton-chico" data-editar-venta="${v.id}">Editar</button>` : ''}${cobra && Number(v.saldo) > 0 ? `<button type="button" class="boton boton-chico" data-cobrar="${v.id}">Registrar pago</button>` : ''}</td>
           </tr>`).join('')}</tbody>
       </table></div>`;
     zona.querySelector('tbody').addEventListener('click', async (ev) => {
@@ -55,6 +56,18 @@ export async function historial(zona, especie, filtros, sigueVivo, alEditar) {
       if (ed) return alEditar(porId.get(ed.dataset.editarVenta));
       const co = ev.target.closest('[data-cobrar]');
       if (co) { const v = porId.get(co.dataset.cobrar); return irACobrar(v.cliente_id, v.moneda); }
+      const bf = ev.target.closest('[data-fotos]');
+      if (bf) {
+        const trf = bf.closest('tr');
+        if (trf.nextElementSibling?.classList.contains('fotos')) { trf.nextElementSibling.remove(); return; }
+        try {
+          const rutas = fotos.get(Number(bf.dataset.fotos)) || [];
+          const ligas = await api.ligasFotosPesada(rutas);
+          trf.insertAdjacentHTML('afterend', `<tr class="fotos"><td colspan="10"><div class="miniaturas">${ligas.map((l, i) => /\.pdf$/i.test(rutas[i]) ? `<a class="boton boton-chico" href="${esc(l)}" target="_blank" rel="noopener">PDF ${i + 1}</a>`
+            : `<a href="${esc(l)}" target="_blank" rel="noopener"><img class="foto-pesada" src="${esc(l)}" alt="Foto de la pesada ${i + 1}"></a>`).join('')}</div></td></tr>`);
+        } catch (e) { aviso(e.message, 'error'); }
+        return;
+      }
       const ver = ev.target.closest('[data-ver-venta]');
       if (!ver) return;
       const tr = ver.closest('tr');

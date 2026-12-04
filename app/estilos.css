@@ -242,3 +242,8 @@ td.notas-celda { white-space: normal; min-width: 200px; color: var(--texto-suave
 .chips-filtro { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 .chip-activo { background: var(--primario, #1f5f3a); color: #fff; border-color: transparent; }
 .fila-tenue td { color: var(--texto-suave, #666); }
+.miniaturas { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.miniatura { margin: 0; display: flex; flex-direction: column; gap: 4px; align-items: center; }
+.miniatura img { width: 96px; height: 96px; object-fit: cover; border-radius: 8px; border: 1px solid var(--borde, #ddd); }
+.miniatura a { display: grid; place-items: center; min-width: 96px; min-height: 40px; }
+.foto-pesada { width: 180px; max-width: 100%; border-radius: 8px; border: 1px solid var(--borde, #ddd); }

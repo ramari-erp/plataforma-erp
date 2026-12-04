@@ -44,6 +44,10 @@ Todo en español: tablas, columnas, interfaz y mensajes.
   Pesada única (0024): `ventas.kg_bascula` se reparte entre renglones por cajas (último renglón = redondeo), en
   `guardar_venta()`. Facturas: `venta_facturas` (número, razón social, monto); `ventas.factura` = números juntos.
   Calidades en `calidades_venta` (borrego pendiente: texto libre).
+  Razones sociales (0030): Pecuaria Real Victoria, Carlos Humberto Martínez Ontiveros, Agropecuaria Maront.
+  Fotos de la pesada (0030): `ventas.fotos_pesada text[]` (rutas en bucket privado 'pesadas'; huevo, cerdo, ganado,
+  borregos = `fotoPesada` en ventas_tipos.js). Se suben después de `guardar_venta()` y se fijan con un update;
+  app/fotos.js reduce la imagen (1600 px, JPEG) antes de subir.
   Berries: `presentacion` (sugerencias en `presentaciones_venta` con kg por caja), `merma_kg` por renglón, moneda MXN/USD,
   folio y folio_externo. Generales: `producto_id` → `productos_venta` (catálogo que crece desde la captura).
   `precio_por` = 'kg' (kg netos × (precio + flete)) o 'unidad' (cantidad × precio; kg opcional).

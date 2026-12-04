@@ -119,6 +119,10 @@ export const api = {
   async depositos() { return [{ origen: 'venta', fecha: f(0), cliente: 'OBRADOR LÓPEZ', especie: 'huevo', folio: 'H-1', monto: 28000, moneda: 'MXN', cuenta_id: 1, cuenta: 'CAJA (EFECTIVO)', concepto: 'Venta de contado' },
     { origen: 'pago', fecha: f(-2), cliente: 'SUREXPORT', especie: null, folio: 'TRF 5521', monto: 6000, moneda: 'USD', cuenta_id: null, cuenta: null, concepto: 'Pago de cliente' }]; },
   async facturasVenta(id) { return String(id) === '1' ? [{ numero: 'A-100', empresa_factura_id: 1, monto: 100000 }, { numero: 'B-50', empresa_factura_id: 2, monto: 104495 }] : []; },
+  async fotosPesadaDe(ids) { return ids.map((id) => ({ id, fotos_pesada: id === 1 ? ['ventas/2026-12-04/a.jpg', 'ventas/2026-12-04/b.jpg'] : [] })); },
+  async ligasFotosPesada(r) { return r.map(() => 'data:image/gif;base64,R0lGODlhAQABAAAAACw='); },
+  async subirFotoPesada(a) { (window.__subidas ||= []).push({ nombre: a.name, tipo: a.type, tam: a.size }); return `ventas/x/${a.name}`; },
+  async fijarFotosPesada(id, rutas) { window.__fotos = { id, rutas }; },
   async renglonesVenta(id) { if (String(id) === '10') return [{ granja_id: null, presentacion: '12 x 18 oz', calidad: 'Jumbo', cantidad: 120, kg_brutos: 734.4, merma_kg: 4.4, kg_netos: 730, peso_promedio: 6.12, precio_kg: 7, flete_kg: 0, precio_total_kg: 7, importe: 5110, precio_por: 'kg' }];
     if (String(id) === '12') return [{ granja_id: 3, granja: 'Durazno', producto_id: 2, producto: 'GALLINA DE DESECHO (RASTRO)', unidad: 'pieza', cantidad: 1500, kg_brutos: 0, merma_kg: 0, kg_netos: 0, precio_kg: 35, flete_kg: 0, precio_total_kg: 35, importe: 52500, precio_por: 'unidad' }];
     return [{ granja_id: 3, granja: 'Durazno', calidad: 'Línea', cantidad: 300, kg_brutos: 6750, merma_kg: 600, kg_netos: 6150, peso_promedio: 22.5, precio_kg: 28.5, flete_kg: 0.8, precio_total_kg: 29.3, importe: 180195 }]; },

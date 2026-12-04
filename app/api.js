@@ -118,6 +118,26 @@ export const api = {
   async facturasVenta(ventaId) {
     return ok(await sb.from('venta_facturas').select('numero,empresa_factura_id,monto,fecha').eq('venta_id', ventaId).order('id'));
   },
+  // Fotos de la pesada (bucket privado 'pesadas').
+  async subirFotoPesada(archivo) {
+    const limpio = archivo.name.normalize('NFD').replace(/[^\w.-]+/g, '_');
+    const ruta = `ventas/${new Date().toISOString().slice(0, 10)}/${Date.now()}_${Math.random().toString(36).slice(2, 7)}_${limpio}`;
+    const { error } = await sb.storage.from('pesadas').upload(ruta, archivo, { upsert: false, contentType: archivo.type || undefined });
+    if (error) throw new Error(`No se pudo subir la foto: ${error.message}`);
+    return ruta;
+  },
+  async ligasFotosPesada(rutas) {
+    if (!rutas?.length) return [];
+    const { data, error } = await sb.storage.from('pesadas').createSignedUrls(rutas, 1800);
+    if (error) throw new Error(error.message);
+    return data.map((d) => d.signedUrl);
+  },
+  async fotosPesadaDe(ids) {
+    return ok(await sb.from('ventas').select('id,fotos_pesada').in('id', ids));
+  },
+  async fijarFotosPesada(ventaId, rutas) {
+    return ok(await sb.from('ventas').update({ fotos_pesada: rutas }).eq('id', ventaId));
+  },
   async eliminarVenta(id) {
     return ok(await sb.from('ventas').delete().eq('id', id));
   },
