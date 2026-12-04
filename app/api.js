@@ -129,8 +129,15 @@ export const api = {
     if (hasta) q = q.lte('fecha', hasta);
     return ok(await q);
   },
+  async facturasVentas({ ventas, cliente, moneda } = {}) {
+    let q = sb.from('v_facturas_venta').select('*').order('fecha_venta').order('id');
+    if (ventas) q = q.in('venta_id', ventas);
+    if (cliente) q = q.eq('cliente_id', cliente);
+    if (moneda) q = q.eq('moneda', moneda);
+    return ok(await q);
+  },
   async aplicacionesPago(pagoId) {
-    return ok(await sb.from('pago_aplicaciones').select('venta_id,monto').eq('pago_id', pagoId));
+    return ok(await sb.from('pago_aplicaciones').select('venta_id,factura_id,monto').eq('pago_id', pagoId));
   },
   async aplicacionesVenta(ventaId) {
     return ok(await sb.from('pago_aplicaciones').select('pago_id,monto').eq('venta_id', ventaId));

@@ -3,6 +3,9 @@ import { api } from './api.js';
 import { esc, fmt, hoy, aviso, cargando, errorEn } from './ui.js';
 import { sesion } from './sesion.js';
 import { dinero } from './ventas_tipos.js';
+
+// Indicador de color del estado de una factura (verde pagada, ámbar parcial, rojo pendiente).
+export const estadoFactura = (estado) => ({ pagada: '<span class="estado estado-pagada">Pagada</span>', parcial: '<span class="estado estado-parcial">Pago parcial</span>', pendiente: '<span class="estado estado-pendiente">Sin pagar</span>', sin_monto: '<span class="estado">Sin monto</span>' }[estado] || '');
 import { selectorCuenta } from './cuentas.js';
 
 const n2 = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 2 });
@@ -206,22 +209,38 @@ function formularioPago(zona, clientes, cuentas, empresas, alGuardar) {
     if (!cliente) { pendientes = []; zVentas.innerHTML = '<p class="vacio">Elige el cliente para ver sus ventas pendientes.</p>'; resumen(); return; }
     cargando(zVentas);
     try {
-      const todas = await api.ventas({ cliente, moneda: form.moneda.value });
-      pendientes = todas.filter((v) => v.forma_pago === 'credito' && (Number(v.saldo) > 0 || previas.has(v.id)))
-        .map((v) => ({ ...v, disponible: redondo(Number(v.saldo) + (previas.get(v.id) || 0)) }))
-        .sort((a, b) => a.fecha.localeCompare(b.fecha) || a.id - b.id);
+      const [todas, facturas] = await Promise.all([api.ventas({ cliente, moneda: form.moneda.value }), api.facturasVentas({ cliente, moneda: form.moneda.value })]);
+      // Filas para abonar: una por factura con saldo; la venta completa si no tiene facturas con monto, o la parte sin facturar.
+      const previaVenta = (id) => [...previas].filter(([k]) => k.startsWith(`${id}|`)).reduce((x, [, m]) => x + m, 0);
+      pendientes = [];
+      for (const v of todas.filter((x) => x.forma_pago === 'credito').sort((a, b) => a.fecha.localeCompare(b.fecha) || a.id - b.id)) {
+        const dispVenta = redondo(Number(v.saldo) + previaVenta(v.id));
+        if (dispVenta <= 0.005) continue;
+        const fs = facturas.filter((f) => f.venta_id === v.id && f.saldo != null);
+        let enFacturas = 0;
+        for (const f of fs) {
+          const previo = previas.get(`${v.id}|${f.id}`) || 0;
+          const disp = redondo(Math.min(Number(f.saldo) + previo, dispVenta));
+          enFacturas += disp;
+          if (disp > 0.005 || previo) pendientes.push({ venta: v, factura: f, disponible: disp, previo });
+        }
+        const resto = redondo(dispVenta - enFacturas);
+        const previoVenta = previas.get(`${v.id}|`) || 0;
+        if (resto > 0.005 || previoVenta) pendientes.push({ venta: v, factura: null, disponible: Math.max(resto, previoVenta), previo: previoVenta, sinFacturar: fs.length > 0 });
+      }
       if (!pendientes.length) {
         zVentas.innerHTML = `<p class="vacio">Este cliente no tiene ventas a crédito pendientes en ${form.moneda.value === 'USD' ? 'dólares' : 'pesos'}. El pago quedará a favor.</p>`;
       } else {
         zVentas.innerHTML = `
           <div class="tabla-scroll"><table class="tabla-captura">
-            <thead><tr><th>Fecha</th><th>Venta</th><th class="num">Total</th><th class="num">Saldo</th><th class="num">Aplicar</th></tr></thead>
-            <tbody>${pendientes.map((v) => `<tr>
+            <thead><tr><th>Fecha</th><th>Factura / venta</th><th class="num">Monto</th><th class="num">Saldo</th><th class="num">Aplicar</th></tr></thead>
+            <tbody>${pendientes.map(({ venta: v, factura: f, disponible, previo, sinFacturar }) => `<tr>
               <td>${fmt.fecha(v.fecha)}<small>hace ${dias(v.fecha)} días</small></td>
-              <td>${esc(ESPECIES[v.especie] || v.especie)}${v.folio ? ` · folio ${esc(v.folio)}` : ''}<small>${esc(v.productos || [v.presentaciones, v.calidades].filter(Boolean).join(' · ') || '')}</small></td>
-              <td class="num">${dinero(v.total, v.moneda)}</td>
-              <td class="num">${dinero(v.disponible, v.moneda)}</td>
-              <td class="num"><input type="number" class="celda-num" name="aplicar" data-venta="${v.id}" data-disponible="${v.disponible}" min="0" max="${v.disponible}" step="0.01" inputmode="decimal" value="${previas.get(v.id) ?? ''}" aria-label="Aplicar a la venta del ${fmt.fecha(v.fecha)}"></td>
+              <td>${f ? `<b>Factura ${esc(f.numero)}</b> ${estadoFactura(f.estado)}` : sinFacturar ? '<b>Parte sin factura</b>' : '<b>Venta sin factura</b>'}
+                <small>${esc(ESPECIES[v.especie] || v.especie)}${v.folio ? ` · folio ${esc(v.folio)}` : ''} · ${esc(v.productos || [v.presentaciones, v.calidades].filter(Boolean).join(' · ') || '')}</small></td>
+              <td class="num">${dinero(f ? f.monto : v.total, v.moneda)}</td>
+              <td class="num">${dinero(disponible, v.moneda)}</td>
+              <td class="num"><input type="number" class="celda-num" name="aplicar" data-venta="${v.id}" data-factura="${f ? f.id : ''}" data-disponible="${disponible}" min="0" max="${disponible}" step="0.01" inputmode="decimal" value="${previo || ''}" aria-label="Aplicar a ${f ? `la factura ${esc(f.numero)}` : `la venta del ${fmt.fecha(v.fecha)}`}"></td>
             </tr>`).join('')}</tbody>
           </table></div>
           <button type="button" class="boton boton-chico" id="btn-repartir">Repartir desde la más antigua</button>`;
@@ -261,8 +280,8 @@ function formularioPago(zona, clientes, cuentas, empresas, alGuardar) {
     if (!form.cliente.value) return aviso('Elige el cliente.', 'error');
     const monto = numero(form.monto.value) || 0;
     if (monto <= 0) return aviso('Captura el monto recibido.', 'error');
-    const aplicaciones = [...zVentas.querySelectorAll('[name=aplicar]')].map((i) => ({ venta_id: Number(i.dataset.venta), monto: numero(i.value) || 0, disp: Number(i.dataset.disponible) })).filter((a) => a.monto > 0);
-    if (aplicaciones.some((a) => a.monto > a.disp + 0.005)) return aviso('A una venta le aplicaste más que su saldo.', 'error');
+    const aplicaciones = [...zVentas.querySelectorAll('[name=aplicar]')].map((i) => ({ venta_id: Number(i.dataset.venta), factura_id: i.dataset.factura ? Number(i.dataset.factura) : null, monto: numero(i.value) || 0, disp: Number(i.dataset.disponible) })).filter((a) => a.monto > 0);
+    if (aplicaciones.some((a) => a.monto > a.disp + 0.005)) return aviso('A una factura o venta le aplicaste más que su saldo.', 'error');
     if (aplicaciones.reduce((s, a) => s + a.monto, 0) > monto + 0.005) return aviso('Lo aplicado a las ventas es mayor que el pago.', 'error');
     const pago = {
       cliente_id: Number(form.cliente.value), fecha: form.fecha.value, monto, moneda: form.moneda.value,
@@ -272,7 +291,7 @@ function formularioPago(zona, clientes, cuentas, empresas, alGuardar) {
     const boton = form.querySelector('button[type=submit]');
     boton.disabled = true;
     try {
-      await api.registrarPago(pago, aplicaciones.map(({ venta_id, monto: m }) => ({ venta_id, monto: m })), editando?.id ?? null);
+      await api.registrarPago(pago, aplicaciones.map(({ venta_id, factura_id, monto: m }) => ({ venta_id, factura_id, monto: m })), editando?.id ?? null);
       aviso(`${editando ? 'Pago corregido' : 'Pago guardado'}: ${form.cliente.selectedOptions[0]?.textContent} ${dinero(monto, pago.moneda)}.`);
       limpiar();
       alGuardar();
@@ -290,7 +309,7 @@ function formularioPago(zona, clientes, cuentas, empresas, alGuardar) {
     async editar(p) {
       try {
         const apl = await api.aplicacionesPago(p.id);
-        editando = p; previas = new Map(apl.map((a) => [a.venta_id, Number(a.monto)])); manual = true;
+        editando = p; previas = new Map(apl.map((a) => [`${a.venta_id}|${a.factura_id ?? ''}`, Number(a.monto)])); manual = true;
         form.fecha.value = p.fecha; form.cliente.value = String(p.cliente_id); form.moneda.value = p.moneda;
         form.monto.value = p.monto; form.tipo_cambio.value = p.tipo_cambio ?? ''; form.forma.value = p.forma;
         cuenta.fijar(p.cuenta_id); form.banco.value = p.banco || ''; form.referencia.value = p.referencia || ''; form.factura.value = p.factura || ''; form.notas.value = p.notas || '';

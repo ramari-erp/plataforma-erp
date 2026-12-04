@@ -49,7 +49,7 @@ export function formulario(zona, especie, { clientes, destinos = new Map(), cuen
           <label class="campo-usd oculto">Tipo de cambio<input type="number" name="tipo_cambio" min="0" step="0.0001" inputmode="decimal" placeholder="Opcional"></label>` : ''}
         <label>Tipo de venta<select name="tipo_pago"><option value="factura">Con factura</option><option value="efectivo">Efectivo</option></select></label>
         <label class="campo-factura">Razón social<select name="empresa"><option value="">Elige…</option>${empresas.map((e) => `<option value="${e.id}">${esc(e.nombre)}</option>`).join('')}</select></label>
-        <label>Pago<select name="forma_pago"><option value="contado">De contado</option><option value="credito" ${t.credito ? 'selected' : ''}>Crédito / con anticipo</option></select></label>
+        <label>Pago<select name="forma_pago"><option value="contado">Pagada al momento (contado)</option><option value="credito" ${t.credito ? 'selected' : ''}>Por cobrar (crédito o anticipo)</option></select></label>
         <label class="campo-credito oculto">Anticipo<input type="number" name="anticipo" min="0" step="0.01" inputmode="decimal" value="0"></label>
         <div class="campo-cobro ancho2" id="zona-cuenta"></div>
         ${t.pesadaUnica ? '<label>Kg brutos de báscula<input type="number" name="kg_bascula" min="0" step="0.01" inputmode="decimal" placeholder="Toda la venta"><small class="ayuda">Una sola pesada de todas las cajas; se reparte por cajas</small></label>' : ''}

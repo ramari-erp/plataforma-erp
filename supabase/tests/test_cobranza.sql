@@ -82,3 +82,32 @@ select guardar_venta('{"especie": "huevo", "fecha": "2026-11-26", "cliente_id": 
 select registrar_pago('{"cliente_id": 3, "fecha": "2026-11-26", "monto": 1000, "cuenta_id": 2}', '[]') as pago;
 select origen, fecha, cliente, monto, moneda, cuenta, concepto from v_depositos order by fecha, origen;
 reset role;
+
+-- 0027: pagos por factura. Venta a crédito de 30,000 con 2 facturas (F-1 por 20,000 y F-2 por 10,000) y anticipo de 5,000
+\set ON_ERROR_STOP 1
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000005';
+select guardar_venta(jsonb_build_object('especie', 'cerdo', 'fecha', '2026-12-01', 'cliente_id', 2, 'tipo_pago', 'factura', 'empresa_factura_id', 1,
+  'forma_pago', 'credito', 'anticipo', 5000,
+  'facturas', jsonb_build_array(jsonb_build_object('numero', 'F-1', 'monto', 20000), jsonb_build_object('numero', 'F-2', 'monto', 10000))),
+  '[{"calidad": "C1", "cantidad": 10, "kg": 1000, "precio_kg": 30}]') as venta_cerdo;
+select numero, monto, pagado, saldo, estado from v_facturas_venta where venta_id = (select max(id) from ventas) order by id;   -- F-1 parcial 5,000
+-- Pago de 12,000: 10,000 a F-2 (la liquida) y 2,000 a F-1
+select registrar_pago(jsonb_build_object('cliente_id', 2, 'fecha', '2026-12-03', 'monto', 12000),
+  jsonb_build_array(jsonb_build_object('factura_id', (select id from venta_facturas where numero = 'F-2'), 'monto', 10000),
+                    jsonb_build_object('factura_id', (select id from venta_facturas where numero = 'F-1'), 'monto', 2000))) as pago_facturas;
+select numero, monto, pagado, saldo, estado from v_facturas_venta where venta_id = (select max(id) from ventas) order by id;   -- F-1 parcial 7,000; F-2 pagada
+select total, anticipo, pagado, saldo from v_ventas where id = (select max(id) from ventas);                                    -- saldo 13,000
+select ventas from v_pagos where id = (select max(id) from pagos_cliente);
+-- Editar la venta conservando facturas: los pagos siguen
+select guardar_venta(jsonb_build_object('especie', 'cerdo', 'fecha', '2026-12-01', 'cliente_id', 2, 'tipo_pago', 'factura', 'empresa_factura_id', 1,
+  'forma_pago', 'credito', 'anticipo', 5000, 'notas', 'editada',
+  'facturas', jsonb_build_array(jsonb_build_object('numero', 'F-1', 'monto', 20000), jsonb_build_object('numero', 'F-2', 'monto', 10000))),
+  '[{"calidad": "C1", "cantidad": 10, "kg": 1000, "precio_kg": 30}]', (select max(id) from ventas)) as editada;
+select numero, pagado, estado from v_facturas_venta where venta_id = (select max(id) from ventas) order by id;
+\set ON_ERROR_STOP 0
+select registrar_pago(jsonb_build_object('cliente_id', 2, 'fecha', '2026-12-03', 'monto', 14000),
+  jsonb_build_array(jsonb_build_object('factura_id', (select id from venta_facturas where numero = 'F-1'), 'monto', 14000)));  -- más que su saldo (13,000)
+select guardar_venta(jsonb_build_object('especie', 'cerdo', 'fecha', '2026-12-01', 'cliente_id', 2, 'tipo_pago', 'factura', 'empresa_factura_id', 1,
+  'forma_pago', 'credito', 'facturas', jsonb_build_array(jsonb_build_object('numero', 'F-1', 'monto', 30000))),
+  '[{"calidad": "C1", "cantidad": 10, "kg": 1000, "precio_kg": 30}]', (select max(id) from ventas));                              -- quita F-2 que tiene pagos
+reset role;

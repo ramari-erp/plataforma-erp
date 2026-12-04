@@ -99,7 +99,13 @@ export const api = {
   async saldosClientes() { return [{ cliente_id: 3, cliente: 'SUREXPORT', rfc: null, moneda: 'USD', vendido: 8110, pagado: 6000, ventas_con_saldo: 2, saldo_ventas: 5110, a_favor: 0, saldo: 5110, venta_mas_antigua: f(-40), ultimo_pago: f(-2) },
     { cliente_id: 1, cliente: 'HUEVERA DEL NORTE', rfc: 'HNO010101AB1', moneda: 'MXN', vendido: 204495, pagado: 0, ventas_con_saldo: 1, saldo_ventas: 104495, a_favor: 5000, saldo: 99495, venta_mas_antigua: f(0), ultimo_pago: null }]; },
   async pagos() { return [{ id: 1, cliente_id: 3, cliente: 'SUREXPORT', fecha: f(-2), monto: 6000, moneda: 'USD', tipo_cambio: 18.5, forma: 'transferencia', banco: 'BBVA', referencia: 'TRF 5521', aplicado: 6000, sin_aplicar: 0, ventas: 'B-099 (6,000.00)', capturado_por: 'Ventas', capturado_en: new Date().toISOString() }]; },
-  async aplicacionesPago() { return [{ venta_id: 10, monto: 2000 }]; },
+  async aplicacionesPago() { return [{ venta_id: 10, factura_id: null, monto: 2000 }]; },
+  async facturasVentas({ ventas, cliente } = {}) {
+    const fs = [{ id: 1, venta_id: 1, numero: 'A-100', monto: 100000, pagado: 100000, saldo: 0, estado: 'pagada', moneda: 'MXN' },
+      { id: 2, venta_id: 1, numero: 'B-50', monto: 104495, pagado: 0, saldo: 104495, estado: 'pendiente', moneda: 'MXN' },
+      { id: 3, venta_id: 10, numero: 'SX-1', monto: 5110, pagado: 2000, saldo: 3110, estado: 'parcial', moneda: 'USD' }];
+    return fs.filter((f) => (!ventas || ventas.includes(f.venta_id)) && (!cliente || String(ventasF.find((v) => v.id === f.venta_id)?.cliente_id) === String(cliente)));
+  },
   async registrarPago(p, a, id) { window.__pago = { p, a, id }; return 1; },
   async eliminarPago(id) { window.__pagoEliminado = id; },
   async cuentasBancarias() { return cuentasF; },

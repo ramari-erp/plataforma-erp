@@ -228,3 +228,13 @@ td.notas-celda { white-space: normal; min-width: 200px; color: var(--texto-suave
 .grupo-permisos { display: flex; flex-direction: column; gap: 6px; }
 .formulario label.permiso, label.permiso { display: flex; flex-direction: row; justify-content: space-between; align-items: center; gap: 8px; font-weight: normal; text-align: left; }
 .permiso select { width: auto; min-width: 130px; }
+.estado { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; background: var(--fondo-suave, #eef0f3); color: var(--texto-suave, #555); white-space: nowrap; }
+.estado-pagada { background: #e3f4e8; color: #1e6b3a; }
+.estado-parcial { background: #fdf1d8; color: #8a5a00; }
+.estado-pendiente { background: #fde4e1; color: #a1271b; }
+@media (prefers-color-scheme: dark) {
+  .estado-pagada { background: #16382a; color: #8fdcaa; }
+  .estado-parcial { background: #3d3018; color: #f3c869; }
+  .estado-pendiente { background: #4a1d19; color: #f4a59b; }
+}
+.factura-estado { display: block; margin: 2px 0; }

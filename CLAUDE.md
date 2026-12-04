@@ -51,6 +51,10 @@ Todo en español: tablas, columnas, interfaz y mensajes.
   del mismo cliente y moneda; lo no aplicado queda a favor. Saldo de venta = total − anticipo − pagado (`v_ventas`);
   por cliente y moneda en `v_saldos_clientes`. Pantalla Ventas → Cobranza y saldos (cobranza.js).
   Pagos: editar y eliminar desde Pagos recibidos o el estado de cuenta; eliminar lo puede quien captura ventas (0023).
+  Pagos por factura (0027): `pago_aplicaciones.factura_id` (o sin factura = a la venta completa). `v_facturas_venta`:
+  monto (si falta y es la única, el total de la venta), pagado, saldo, estado pendiente/parcial/pagada; anticipo y abonos
+  a la venta se reparten entre sus facturas en orden. `guardar_venta()` conserva facturas por número (no borra las que
+  tienen pagos). Una factura es de un solo viaje (venta).
 - Cuentas (0025): `cuentas_bancarias` (banco o caja, alta en línea desde Ventas/Cobranza, app/cuentas.js); `cuenta_id` en
   `ventas` (contado/anticipo) y `pagos_cliente`. `v_depositos` = cobros por cuenta: base de la futura sección Bancos.
 - Almacenes de planta (`grupos_almacen`): Sorgo (zona roja 4,800 t + 10 t tolvas) y Maíz (zona amarilla 1,350 t + 10 t) separados (0023).

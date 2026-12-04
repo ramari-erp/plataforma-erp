@@ -2,7 +2,7 @@
 import { api } from './api.js';
 import { esc, fmt, errorEn } from './ui.js';
 import { sesion } from './sesion.js';
-import { irACobrar } from './cobranza.js';
+import { irACobrar, estadoFactura } from './cobranza.js';
 import { TIPOS, n2, dinero } from './ventas_tipos.js';
 
 // ---------- Historial ----------
@@ -18,6 +18,10 @@ export async function historial(zona, especie, filtros, sigueVivo, alEditar) {
   const conMerma = Boolean(t.merma || t.mermaRenglon);
   try {
     const filas = await api.ventas({ especie, desde: filtros.desde.value, hasta: filtros.hasta.value, cliente: filtros.cliente.value || null, conSaldo: filtros.saldo.checked });
+    const conFactura = filas.filter((v) => v.tipo_pago === 'factura' && Number(v.num_facturas)).map((v) => v.id);
+    const facturas = conFactura.length ? await api.facturasVentas({ ventas: conFactura }).catch(() => []) : [];
+    // Cada factura con su indicador de color: pagada, pago parcial o sin pagar.
+    const facturasDe = (v) => facturas.filter((f) => f.venta_id === v.id).map((f) => `<span class="factura-estado">Fact. ${esc(f.numero)} ${estadoFactura(v.forma_pago === 'contado' ? 'pagada' : f.estado)}${f.estado === 'parcial' && v.forma_pago !== 'contado' ? `<small>debe ${dinero(f.saldo, v.moneda)}</small>` : ''}</span>`).join('');
     if (!sigueVivo()) return;
     if (!filas.length) { zona.innerHTML = '<p class="vacio">No hay ventas con ese filtro.</p>'; return; }
     const suma = (k) => filas.reduce((s, v) => s + Number(v[k] || 0), 0);
@@ -40,7 +44,7 @@ export async function historial(zona, especie, filtros, sigueVivo, alEditar) {
             <td class="num">${Number(v.kg_netos) ? fmt.kg(v.kg_netos) : '—'}${Number(v.merma_kg) ? `<small>brutos ${fmt.kg(v.kg_brutos)} − merma ${fmt.kg(v.merma_kg)}</small>` : ''}</td>
             <td class="num">${v.precio_promedio_kg ? `${dinero(v.precio_promedio_kg, v.moneda)}/kg` : '—'}</td>
             <td class="num">${dinero(v.total, v.moneda)}${Number(v.descuento) ? `<small title="${esc(v.motivo_descuento || '')}">desc. ${dinero(v.descuento, v.moneda)}</small>` : ''}${v.moneda === 'USD' && v.tipo_cambio ? `<small>TC ${n2.format(v.tipo_cambio)}</small>` : ''}</td>
-            <td>${v.tipo_pago === 'factura' ? `${Number(v.num_facturas) > 1 ? 'Facturas' : 'Factura'} ${esc(v.factura || '(sin número)')}<small>${esc(Number(v.num_facturas) > 1 ? v.facturas : v.empresa_factura || '')}</small>${v.facturado != null && Math.abs(Number(v.facturado) - Number(v.total)) > 0.5 ? `<small class="dif-menos">facturado ${dinero(v.facturado, v.moneda)}</small>` : ''}` : 'Efectivo'}
+            <td>${v.tipo_pago === 'factura' ? `${facturasDe(v) || `Factura ${esc(v.factura || '(sin número)')}`}<small>${esc(v.empresa_factura || '')}</small>${v.facturado != null && Math.abs(Number(v.facturado) - Number(v.total)) > 0.5 ? `<small class="dif-menos">facturado ${dinero(v.facturado, v.moneda)}</small>` : ''}` : 'Efectivo'}
               ${v.cuenta ? `<small>Depósito: ${esc(v.cuenta)}</small>` : ''}<small>${v.forma_pago === 'contado' ? 'De contado' : Number(v.saldo) > 0 ? `Saldo ${dinero(v.saldo, v.moneda)}${Number(v.anticipo) + Number(v.pagado) ? ` (pagado ${dinero(Number(v.anticipo) + Number(v.pagado), v.moneda)})` : ''}` : 'Crédito pagado'}</small></td>
             <td>${esc(v.capturado_por || '—')}<small>${esc(fmt.hora(v.capturado_en))}</small>${v.modificado_por ? `<small>Modificó ${esc(v.modificado_por)}</small>` : ''}</td>
             <td class="acciones"><button type="button" class="boton boton-chico" data-ver-venta="${v.id}" aria-expanded="false">Ver</button>${puede ? `<button type="button" class="boton boton-chico" data-editar-venta="${v.id}">Editar</button>` : ''}${cobra && Number(v.saldo) > 0 ? `<button type="button" class="boton boton-chico" data-cobrar="${v.id}">Registrar pago</button>` : ''}</td>
