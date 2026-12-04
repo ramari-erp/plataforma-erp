@@ -44,11 +44,13 @@ export function pantallaAlmacen(cont, seccion) {
 function existencias(zona, ctx) {
   zona.innerHTML = `
     <form class="filtros" id="filtros-exis">
-      <label>Almacén<select name="almacen">${opcionesAlmacen(ctx.almacenesVer, ctx.almacenesCaptura.find((a) => a.granja_id)?.id ?? ctx.central?.id)}</select></label>
+      <label>Almacén<select name="almacen">${opcionesAlmacen(ctx.almacenesVer, ctx.almacenesCaptura.find((a) => !a.granja_id)?.id ?? ctx.almacenesCaptura[0]?.id ?? ctx.central?.id)}</select></label>
       <label>Buscar<input name="buscar" placeholder="Nombre o código"></label>
       <label>Categoría<select name="categoria"><option value="">Todas</option>${CATEGORIAS.map((c) => `<option>${c}</option>`).join('')}</select></label>
       <label class="casilla"><input type="checkbox" name="alertas"> Solo bajo mínimo o sin costo</label>
     </form>
+    <p><button type="button" class="boton" id="btn-actualizar-inv">Actualizar inventario (conteo completo)</button></p>
+    <div id="actualizar-inv"></div>
     <div id="lista-exis"></div>`;
   const f = zona.querySelector('#filtros-exis');
   const lista = zona.querySelector('#lista-exis');
@@ -75,9 +77,11 @@ function existencias(zona, ctx) {
   };
   const cargar = async () => {
     cargando(lista);
+    zona.querySelector('#btn-actualizar-inv').classList.toggle('oculto', !ctx.almacenesCaptura.some((a) => String(a.id) === f.almacen.value));
     try { filas = await api.existenciasAlm({ almacen: Number(f.almacen.value) }); pintar(); } catch (e) { errorEn(lista, e); }
   };
-  f.almacen.addEventListener('change', cargar);
+  f.almacen.addEventListener('change', () => { zona.querySelector('#actualizar-inv').innerHTML = ''; cargar(); });
+  zona.querySelector('#btn-actualizar-inv').onclick = () => actualizarInventario(zona.querySelector('#actualizar-inv'), ctx, Number(f.almacen.value), filas, cargar);
   f.buscar.addEventListener('input', pintar);
   f.categoria.addEventListener('change', pintar);
   f.alertas.addEventListener('change', pintar);
@@ -167,4 +171,68 @@ function articulos(zona, ctx) {
   });
   f.addEventListener('input', pintar);
   pintar();
+}
+
+// ---------- Actualizar inventario: conteo completo que corrige el inventario de arranque ----------
+function actualizarInventario(zona, ctx, almacenId, existencias, alTerminar) {
+  const almacen = ctx.almacenes.find((a) => a.id === almacenId);
+  const exis = new Map(existencias.map((e) => [e.articulo_id, e]));
+  const valores = new Map();   // articulo_id → { cantidad, costo }
+  zona.innerHTML = `
+    <div class="tarjeta formulario">
+      <h2>Actualizar inventario: ${esc(almacen?.nombre || '')}</h2>
+      <p class="nota">Cuenten físicamente y escriban lo que hay. Esto <b>corrige</b> el inventario (no cuenta como faltante ni dispara alertas):
+        a la fecha del conteo la existencia queda igual a lo contado, y lo que entre o salga después se suma o resta normalmente.
+        Si saben el costo, escríbanlo; si no, el artículo toma el precio de su próxima entrada. Pueden hacerlo por partes (por categoría o anaquel).</p>
+      <div class="rejilla">
+        <label>Fecha del conteo<input type="date" name="fecha_inv" value="${hoy()}" max="${hoy()}"></label>
+        <label>Buscar<input name="buscar_inv" placeholder="Nombre o código"></label>
+        <label>Categoría<select name="categoria_inv"><option value="">Todas</option>${CATEGORIAS.map((c) => `<option>${c}</option>`).join('')}</select></label>
+        <label class="casilla"><input type="checkbox" name="pendientes_inv"> Solo los que no he capturado</label>
+      </div>
+      <div id="tabla-inv"></div>
+      <p class="nota" id="resumen-inv"></p>
+      <button type="button" class="boton boton-primario" id="btn-guardar-inv">Guardar conteo</button>
+      <button type="button" class="boton" id="btn-cerrar-inv">Cerrar</button>
+    </div>`;
+  const q = (n) => zona.querySelector(`[name=${n}]`);
+  const tabla = zona.querySelector('#tabla-inv');
+  const resumen = () => {
+    const n = [...valores.values()].filter((v) => v.cantidad != null).length;
+    zona.querySelector('#resumen-inv').textContent = n ? `${n} artículo${n === 1 ? '' : 's'} capturado${n === 1 ? '' : 's'} sin guardar.` : '';
+  };
+  const pintar = () => {
+    const t = normalizar(q('buscar_inv').value);
+    const vis = ctx.articulos.filter((a) => a.activo !== false && (!t || normalizar(`${a.codigo || ''} ${a.nombre}`).includes(t))
+      && (!q('categoria_inv').value || a.categoria === q('categoria_inv').value) && (!q('pendientes_inv').checked || valores.get(a.id)?.cantidad == null));
+    tabla.innerHTML = `<div class="tabla-scroll"><table class="tabla-captura"><thead><tr><th>Artículo</th><th class="num">Dice el sistema</th><th class="num">Contados</th><th class="num">Costo unitario $</th></tr></thead>
+      <tbody>${vis.slice(0, 400).map((a) => { const e = exis.get(a.id); const v = valores.get(a.id) || {}; return `<tr data-art="${a.id}">
+        <td>${esc(a.nombre)}<small>${esc(a.codigo || '')} · ${esc(a.categoria)}</small></td>
+        <td class="num">${cant(e?.existencia || 0, a.unidad)}</td>
+        <td class="num"><input type="number" class="celda-num" name="contado" min="0" step="any" inputmode="decimal" value="${v.cantidad ?? ''}" aria-label="Contados de ${esc(a.nombre)}"></td>
+        <td class="num"><input type="number" class="celda-num" name="costo" min="0" step="0.01" inputmode="decimal" value="${v.costo ?? ''}" placeholder="${e?.costo_promedio != null ? Number(e.costo_promedio).toFixed(2) : 'sin costo'}" aria-label="Costo de ${esc(a.nombre)}"></td></tr>`; }).join('')}</tbody></table></div>
+      ${vis.length > 400 ? '<p class="nota">Se muestran 400; usa el buscador o la categoría.</p>' : ''}`;
+  };
+  tabla.addEventListener('input', (ev) => {
+    const tr = ev.target.closest('tr[data-art]');
+    if (!tr) return;
+    valores.set(Number(tr.dataset.art), { cantidad: numero(tr.querySelector('[name=contado]').value), costo: numero(tr.querySelector('[name=costo]').value) });
+    resumen();
+  });
+  ['buscar_inv', 'categoria_inv', 'pendientes_inv'].forEach((n) => q(n).addEventListener(n === 'buscar_inv' ? 'input' : 'change', pintar));
+  zona.querySelector('#btn-cerrar-inv').onclick = () => { zona.innerHTML = ''; };
+  zona.querySelector('#btn-guardar-inv').onclick = async (ev) => {
+    const renglones = [...valores].filter(([, v]) => v.cantidad != null).map(([id, v]) => ({ articulo_id: id, cantidad: v.cantidad, costo_unitario: v.costo ?? '' }));
+    if (!renglones.length) return aviso('Escribe lo contado de al menos un artículo.', 'error');
+    ev.target.disabled = true;
+    try {
+      const n = await api.actualizarInventarioAlm(almacenId, q('fecha_inv').value, renglones);
+      aviso(`Inventario actualizado: ${n} artículo${n === 1 ? '' : 's'}.`);
+      valores.clear(); resumen();
+      await alTerminar();
+      zona.innerHTML = '';
+    } catch (e) { aviso(e.message, 'error'); } finally { ev.target.disabled = false; }
+  };
+  pintar();
+  zona.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }

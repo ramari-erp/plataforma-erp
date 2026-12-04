@@ -77,6 +77,14 @@ async function abrir(b, vp, perfil, errores) {
 
     await pg.goto('http://local/#/almacen/existencias'); await pg.waitForSelector('#lista-exis table');
     console.log(nombre, 'existencias:', (await txt(pg, '#lista-exis .kpis')));
+    await pg.click('#btn-actualizar-inv'); await pg.waitForSelector('#tabla-inv table');
+    await pg.fill('#tabla-inv tr[data-art="1"] [name=contado]', '900'); await pg.fill('#tabla-inv tr[data-art="1"] [name=costo]', '280');
+    await pg.selectOption('[name=categoria_inv]', 'ferretería');
+    await pg.fill('#tabla-inv tr[data-art="3"] [name=contado]', '150');
+    console.log(nombre, 'resumen inv:', await pg.textContent('#resumen-inv'));
+    await pg.screenshot({ path: `${OUT}/${nombre}-almacen-actualizar.png`, fullPage: true });
+    await pg.click('#btn-guardar-inv'); await pg.waitForTimeout(200);
+    console.log(nombre, 'actualizar inventario:', JSON.stringify(await pg.evaluate(() => window.__actualizarInv)));
     await pg.click('[data-kardex="1"]'); await pg.waitForSelector('#lista-exis .tabla-detalle');
     console.log(nombre, 'kárdex:', (await txt(pg, '#lista-exis .tabla-detalle tbody')));
 

@@ -383,6 +383,9 @@ export const api = {
   async registrarConteoAlm(almacen, fecha, conteos, ajustar = true) {
     return ok(await sb.rpc('registrar_conteo_alm', { p_almacen: almacen, p_fecha: fecha, p_conteos: conteos, p_ajustar: ajustar }));
   },
+  async actualizarInventarioAlm(almacen, fecha, renglones) {
+    return ok(await sb.rpc('actualizar_inventario_alm', { p_almacen: almacen, p_fecha: fecha, p_renglones: renglones }));
+  },
   async guardarInventarioInicialAlm(almacen, fecha, renglones) {
     return ok(await sb.rpc('guardar_inventario_inicial_alm', { p_almacen: almacen, p_fecha: fecha, p_renglones: renglones }));
   },

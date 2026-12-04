@@ -166,6 +166,7 @@ export const api = {
   async renglonesSalidaAlm() { return [{ id: 1, articulo_id: 1, cantidad: 10, articulos: { nombre: 'ZYTRA 1LT', unidad: 'garrafa' } }]; },
   async guardarSalidaAlm(s, r, id) { window.__salida = { s, r, id }; return 3; },
   async eliminarDocumentoAlm(t, id) { window.__eliminado = { t, id }; },
+  async actualizarInventarioAlm(a, fe, r) { window.__actualizarInv = { a, fe, r }; return r.length; },
   async corteSugeridoAlm() { return [{ articulo_id: 1, articulo: 'ZYTRA 1LT', unidad: 'garrafa', existencia: 1065, costo_promedio: 295.45, ultimo_conteo: null },
     { articulo_id: 2, articulo: 'BAYTRIL', unidad: 'frasco', existencia: 15, costo_promedio: 500, ultimo_conteo: f(-40) }]; },
   async conteosAlm() { return [{ id: 1, fecha: f(-7), articulo: 'ZYTRA 1LT', unidad: 'garrafa', cantidad_sistema: 1070, cantidad_fisica: 1065, diferencia: -5, valor_diferencia: -1477.27, motivo: 'caja rota', faltantes_90_dias: 2, capturado_por: 'Alejandro' }]; },

@@ -71,6 +71,9 @@ Todo en español: tablas, columnas, interfaz y mensajes.
   revisan permisos: 'almacen' (todo) y 'almacen_granja' (pedidos y almacenes de sus granjas, `perfil_granjas`; sin
   renglones = todas). Facturas de compra en Storage, bucket privado 'facturas'. Catálogo inicial: `scripts/generar_articulos.py`
   → `supabase/datos/0003_articulos_almacen.sql` (desde docs/almacen/Listado_de_Articulos_almacen.xlsx).
+  Actualizar inventario (0031): `actualizar_inventario_alm(almacén, fecha, [{articulo_id, cantidad, costo_unitario}])` corrige el
+  INICIAL (inicial = contado − movimientos hasta esa fecha, fechado al inicio del kárdex) sin generar faltantes; bitácora
+  `arranques_alm`. Para diferencias/robos se usa el corte semanal (conteos con ajuste).
   Medicamentos del alimento llegan directo a planta (no pasan por almacén); el empaque de huevo llega directo a los
   almacenes de aves de Durazno, Paraíso y Princesita (entradas en el almacén de la granja).
 - Granjas → granja → "Lo que entró" (0029, granjas.js): `entradas_granja(granja, desde, hasta)` (security definer; respeta

@@ -81,3 +81,14 @@ select rubro, concepto, cantidad, importe, carga_costo, detalle from entradas_gr
 \set ON_ERROR_STOP 0
 select count(*) from entradas_granja(gr('Paraíso'), current_date - 7, current_date);   -- Durazno no ve Paraíso
 reset role;
+
+-- 0031: actualizar inventario. ZYTRA hoy 1065 (después del conteo y movimientos); se cuenta 900 a costo 280.
+-- BAYTRIL: se cuenta 40 ayer (antes del pedido de hoy) → hoy 40 + 10 entrada − 3 pedido = 47
+\set ON_ERROR_STOP 1
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000031';
+select actualizar_inventario_alm(alm('ALMACÉN CENTRAL'), current_date, jsonb_build_array(jsonb_build_object('articulo_id', art('ZYTRA 1LT'), 'cantidad', 900, 'costo_unitario', 280)));
+select actualizar_inventario_alm(alm('ALMACÉN CENTRAL'), current_date - 1, jsonb_build_array(jsonb_build_object('articulo_id', art('BAYTRIL'), 'cantidad', 40)));
+select articulo, existencia, costo_promedio from v_existencias_alm where articulo in ('ZYTRA 1LT', 'BAYTRIL') and almacen_id = alm('ALMACÉN CENTRAL') order by 1;
+select articulo, existencia_antes, contado, cambio from v_arranques_alm order by id;
+select count(*) as conteos_con_diferencia from v_conteos_alm where diferencia <> 0;   -- no agrega faltantes
+reset role;
