@@ -296,6 +296,89 @@ export const api = {
     }));
   },
 
+  // ---- Almacén ----
+  async almacenes() { return ok(await sb.from('almacenes').select('id,nombre,granja_id,area,activo').eq('activo', true).order('id')); },
+  async misGranjas() { return ok(await sb.from('perfil_granjas').select('granja_id')); },
+  async granjasUsuario(perfil) { return ok(await sb.from('perfil_granjas').select('granja_id').eq('perfil_id', perfil)); },
+  async guardarGranjasUsuario(perfil, granjas) { return ok(await sb.rpc('guardar_granjas_usuario', { p_perfil: perfil, p_granjas: granjas })); },
+  async articulos() { return ok(await sb.from('articulos').select('id,codigo,nombre,unidad,categoria,minimo,revisado,activo').order('nombre')); },
+  async crearArticulo({ nombre, unidad, categoria, codigo, minimo }) {
+    return ok(await sb.rpc('crear_articulo', { p_nombre: nombre, p_unidad: unidad, p_categoria: categoria, p_codigo: codigo || null, p_minimo: minimo ?? null }));
+  },
+  async actualizarArticulo(id, cambios) { return ok(await sb.from('articulos').update(cambios).eq('id', id)); },
+  async existenciasAlm({ almacen } = {}) {
+    let q = sb.from('v_existencias_alm').select('*').order('articulo');
+    if (almacen) q = q.eq('almacen_id', almacen);
+    return ok(await q);
+  },
+  async kardexAlm(almacen, articulo) {
+    return ok(await sb.from('v_kardex_alm').select('*').eq('almacen_id', almacen).eq('articulo_id', articulo).order('fecha', { ascending: false }).order('id', { ascending: false }).limit(200));
+  },
+  async cargosAlm({ desde, hasta, granja } = {}) {
+    let q = sb.from('v_cargos_alm').select('*').order('fecha', { ascending: false }).limit(5000);
+    if (desde) q = q.gte('fecha', desde);
+    if (hasta) q = q.lte('fecha', hasta);
+    if (granja) q = q.eq('granja_id', granja);
+    return ok(await q);
+  },
+  async pedidosAlm({ estado, granja, desde } = {}) {
+    let q = sb.from('v_pedidos_alm').select('*').order('fecha', { ascending: false }).order('id', { ascending: false }).limit(300);
+    if (estado === 'abiertos') q = q.in('estado', ['solicitado', 'listo']); else if (estado) q = q.eq('estado', estado);
+    if (granja) q = q.eq('granja_id', granja);
+    if (desde) q = q.gte('fecha', desde);
+    return ok(await q);
+  },
+  async renglonesPedidoAlm(id) { return ok(await sb.from('v_pedido_alm_renglones').select('*').eq('pedido_id', id).order('id')); },
+  async guardarPedidoAlm(pedido, renglones, id = null) { return ok(await sb.rpc('guardar_pedido_alm', { p_pedido: pedido, p_renglones: renglones, p_id: id })); },
+  async surtirPedidoAlm(id, renglones, nota) { return ok(await sb.rpc('surtir_pedido_alm', { p_id: id, p_renglones: renglones, p_nota: nota || null })); },
+  async recibirPedidoAlm(id, completo, nota) { return ok(await sb.rpc('recibir_pedido_alm', { p_id: id, p_completo: completo, p_nota: nota || null })); },
+  async cancelarPedidoAlm(id, motivo) { return ok(await sb.rpc('cancelar_pedido_alm', { p_id: id, p_motivo: motivo })); },
+  async entradasAlm({ almacen, desde, hasta } = {}) {
+    let q = sb.from('v_entradas_alm').select('*').order('fecha', { ascending: false }).order('id', { ascending: false }).limit(300);
+    if (almacen) q = q.eq('almacen_id', almacen);
+    if (desde) q = q.gte('fecha', desde);
+    if (hasta) q = q.lte('fecha', hasta);
+    return ok(await q);
+  },
+  async renglonesEntradaAlm(id) { return ok(await sb.from('entrada_alm_renglones').select('id,articulo_id,cantidad,costo_unitario,articulos(nombre,unidad)').eq('entrada_id', id).order('id')); },
+  async guardarEntradaAlm(entrada, renglones, id = null) { return ok(await sb.rpc('guardar_entrada_alm', { p_entrada: entrada, p_renglones: renglones, p_id: id })); },
+  async salidasAlm({ almacen, desde, hasta } = {}) {
+    let q = sb.from('v_salidas_alm').select('*').order('fecha', { ascending: false }).order('id', { ascending: false }).limit(300);
+    if (almacen) q = q.eq('almacen_id', almacen);
+    if (desde) q = q.gte('fecha', desde);
+    if (hasta) q = q.lte('fecha', hasta);
+    return ok(await q);
+  },
+  async renglonesSalidaAlm(id) { return ok(await sb.from('salida_alm_renglones').select('id,articulo_id,cantidad,articulos(nombre,unidad)').eq('salida_id', id).order('id')); },
+  async guardarSalidaAlm(salida, renglones, id = null) { return ok(await sb.rpc('guardar_salida_alm', { p_salida: salida, p_renglones: renglones, p_id: id })); },
+  async eliminarDocumentoAlm(tabla, id) { return ok(await sb.from(tabla).delete().eq('id', id)); },
+  async corteSugeridoAlm(almacen) { return ok(await sb.from('v_corte_sugerido_alm').select('*').eq('almacen_id', almacen).order('prioridad')); },
+  async conteosAlm({ almacen, desde } = {}) {
+    let q = sb.from('v_conteos_alm').select('*').order('fecha', { ascending: false }).order('id', { ascending: false }).limit(300);
+    if (almacen) q = q.eq('almacen_id', almacen);
+    if (desde) q = q.gte('fecha', desde);
+    return ok(await q);
+  },
+  async registrarConteoAlm(almacen, fecha, conteos, ajustar = true) {
+    return ok(await sb.rpc('registrar_conteo_alm', { p_almacen: almacen, p_fecha: fecha, p_conteos: conteos, p_ajustar: ajustar }));
+  },
+  async guardarInventarioInicialAlm(almacen, fecha, renglones) {
+    return ok(await sb.rpc('guardar_inventario_inicial_alm', { p_almacen: almacen, p_fecha: fecha, p_renglones: renglones }));
+  },
+  // Factura (PDF o foto) al bucket privado 'facturas'; devuelve la ruta guardada.
+  async subirFactura(archivo) {
+    const limpio = archivo.name.normalize('NFD').replace(/[^\w.-]+/g, '_');
+    const ruta = `almacen/${new Date().toISOString().slice(0, 10)}/${Date.now()}_${limpio}`;
+    const { error } = await sb.storage.from('facturas').upload(ruta, archivo, { upsert: false });
+    if (error) throw new Error(`No se pudo subir la factura: ${error.message}`);
+    return ruta;
+  },
+  async ligaFactura(ruta) {
+    const { data, error } = await sb.storage.from('facturas').createSignedUrl(ruta, 600);
+    if (error) throw new Error(error.message);
+    return data.signedUrl;
+  },
+
   // Actualización en vivo: llama a `cb` cuando cambia la tabla. Devuelve la función para dejar de escuchar.
   enVivo(tabla, cb) {
     const canal = sb.channel(`vivo-${tabla}-${Date.now()}-${Math.random().toString(36).slice(2)}`)

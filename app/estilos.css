@@ -238,3 +238,4 @@ td.notas-celda { white-space: normal; min-width: 200px; color: var(--texto-suave
   .estado-pendiente { background: #4a1d19; color: #f4a59b; }
 }
 .factura-estado { display: block; margin: 2px 0; }
+.tabla-captura input[list^="dl-art"], [data-form-surtir] input[name=surtido] { min-width: 220px; }

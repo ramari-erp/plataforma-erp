@@ -6,6 +6,7 @@ import { pantallaUsuarios } from './usuarios.js';
 import { pantallaInicio } from './inicio.js';
 import { pantallaGranjas } from './granjas.js';
 import { pantallaVentas } from './ventas.js';
+import { pantallaAlmacen } from './almacen.js';
 import { sesion } from './sesion.js';
 
 // Todos los módulos del plan. `listo` = ya construido; los demás muestran qué vendrá.
@@ -17,7 +18,7 @@ const MODULOS = [
   { codigo: 'compras',  nombre: 'Compras',             fase: 2, contenido: 'Compras y pagos: proveedor, factura, pagado, anticipo y saldo.' },
   { codigo: 'cerdos',   nombre: 'Cerdos',              fase: 3, contenido: 'Resumen del año, sitio 1, sitio 2, sitio 3, reemplazos y gestaciones; inventario por caseta, tolvas y ventas.' },
   { codigo: 'aves',     nombre: 'Aves',                fase: 4, contenido: 'Huevo y kg vendidos, inventario por granja, 5 granjas de postura y 1 de crianza, tolvas con alarma.' },
-  { codigo: 'almacen',  nombre: 'Almacén',             fase: 5, contenido: 'Medicamentos, vacunas, uniformes y herramienta; entradas, vales de salida a granja e historial.' },
+  { codigo: 'almacen',  nombre: 'Almacén',             listo: true },
   { codigo: 'ganado',   nombre: 'Ganado',              fase: 6, contenido: 'Registro y comercial: kg producidos, inventarios y vientres.' },
   { codigo: 'borregos', nombre: 'Borregos',            fase: 6, contenido: 'Kg vendidos, ventas contra costos, animales y kg por granja.' },
   { codigo: 'berries',  nombre: 'Berries',             fase: 6, contenido: 'Kg producidos, clientes, precios y calidades.' },
@@ -75,6 +76,7 @@ function permitido(m) {
   if (m.soloAdmin) return sesion.esAdmin();
   if (m.codigo === 'inicio') return true;
   if (m.codigo === 'ventas') return sesion.veVentas();
+  if (m.codigo === 'almacen') return sesion.puedeVer('almacen') || sesion.puedeVer('almacen_granja');
   if (!m.listo) return ['administrador', 'director'].includes(perfil.rol);
   return sesion.puedeVer(m.codigo);
 }
@@ -125,6 +127,7 @@ function navegar() {
   else if (mod.codigo === 'usuarios') limpiarPantalla = pantallaUsuarios(cont);
   else if (mod.codigo === 'granjas') limpiarPantalla = pantallaGranjas(cont, seccion);
   else if (mod.codigo === 'ventas') limpiarPantalla = pantallaVentas(cont, seccion);
+  else if (mod.codigo === 'almacen') limpiarPantalla = pantallaAlmacen(cont, seccion);
   else {
     cont.innerHTML = `
       <h1>${esc(mod.nombre)}</h1>

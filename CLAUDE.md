@@ -57,6 +57,18 @@ Todo en español: tablas, columnas, interfaz y mensajes.
   tienen pagos). Una factura es de un solo viaje (venta).
 - Cuentas (0025): `cuentas_bancarias` (banco o caja, alta en línea desde Ventas/Cobranza, app/cuentas.js); `cuenta_id` en
   `ventas` (contado/anticipo) y `pagos_cliente`. `v_depositos` = cobros por cuenta: base de la futura sección Bancos.
+- Almacén (0028; pantallas almacen*.js): `almacenes` (central sin granja; por granja general y por área), `articulos`
+  (catálogo; nuevos `revisado = false`). Kárdex `movimientos_alm` lo escribe solo `sincronizar_alm(origen, id)` (orígenes
+  inicial/entrada/salida/pedido/conteo); promedio ponderado por almacén+artículo en `recalcular_alm()`; costo desconocido
+  (null) lo fija la primera entrada. Toda salida lleva granja + área (null = general de la granja, se prorratea después):
+  `v_cargos_alm` es la base del costo. Pedidos: solicitado → listo (al surtir se descuenta y se carga el costo; surtido
+  parcial y sustitutos) → recibido (la granja confirma; diferencias con nota) | cancelado. Conteos: `registrar_conteo_alm()`
+  ajusta; `v_conteos_alm.faltantes_90_dias` y `v_corte_sugerido_alm`. Escritura SOLO por funciones security definer que
+  revisan permisos: 'almacen' (todo) y 'almacen_granja' (pedidos y almacenes de sus granjas, `perfil_granjas`; sin
+  renglones = todas). Facturas de compra en Storage, bucket privado 'facturas'. Catálogo inicial: `scripts/generar_articulos.py`
+  → `supabase/datos/0003_articulos_almacen.sql` (desde docs/almacen/Listado_de_Articulos_almacen.xlsx).
+  Medicamentos del alimento llegan directo a planta (no pasan por almacén); el empaque de huevo llega directo a los
+  almacenes de aves de Durazno, Paraíso y Princesita (entradas en el almacén de la granja).
 - Almacenes de planta (`grupos_almacen`): Sorgo (zona roja 4,800 t + 10 t tolvas) y Maíz (zona amarilla 1,350 t + 10 t) separados (0023).
 - Materias primas nuevas: `crear_materia_prima()` (capturista de planta) las deja `revisada = false`; el
   administrador las revisa en Planta → Materias primas. Duplicados por `nombre_normalizado()` (sin acentos).

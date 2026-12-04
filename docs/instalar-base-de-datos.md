@@ -59,9 +59,13 @@
     cada quien ve solo lo autorizado). Repetible.
 32. Repite con `supabase/migrations/0027_pagos_por_factura.sql` (pagos de clientes aplicados a facturas; estado de cada
     factura: pagada, pago parcial o sin pagar).
-33. Revisa en **Table Editor** que existan las tablas `granjas`, `materias_primas`, `formulas`.
+33. Repite con `supabase/migrations/0028_almacen.sql` (almacén central y de granjas: artículos, entradas con factura,
+    pedidos de granja, salidas, existencias a costo promedio, corte semanal).
+34. Repite con `supabase/datos/0003_articulos_almacen.sql` (241 artículos del listado del almacén y su inventario de
+    arranque en el ALMACÉN CENTRAL). Repetible.
+35. Revisa en **Table Editor** que existan las tablas `granjas`, `materias_primas`, `formulas`.
 
-Siempre en ese orden: 0001 → 0002 → seed → 0003 → 0004 → 0005 → 0006 → 0007 → 0008 → 0009 → 0010 → 0011 → 0012 → datos/0001 → 0013 → 0014 → datos/0002 → 0015 → 0016 → 0017 → 0018 → 0019 → 0020 → 0021 → 0022 → 0023 → 0024 → 0025 → 0026 → 0027.
+Siempre en ese orden: 0001 → 0002 → seed → 0003 → 0004 → 0005 → 0006 → 0007 → 0008 → 0009 → 0010 → 0011 → 0012 → datos/0001 → 0013 → 0014 → datos/0002 → 0015 → 0016 → 0017 → 0018 → 0019 → 0020 → 0021 → 0022 → 0023 → 0024 → 0025 → 0026 → 0027 → 0028 → datos/0003.
 Si un archivo marca "already exists", ese archivo ya se había ejecutado: pasa al siguiente. Si una ejecución marca error, no sigas con la siguiente: copia el mensaje y compártelo.
 
 ## Qué queda cargado

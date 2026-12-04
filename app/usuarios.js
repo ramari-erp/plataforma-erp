@@ -33,6 +33,9 @@ export function pantallaUsuarios(cont) {
         <label>Rol<select name="rol">${ROLES.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>
         <label class="casilla"><input type="checkbox" name="activo" checked> Activo</label>
         <fieldset class="ancho-total"><legend>Permisos</legend><p class="nota" id="nota-rol"></p><div id="casillas-modulos" class="permisos"></div></fieldset>
+        <fieldset class="ancho-total"><legend>Granjas de este usuario</legend>
+          <p class="nota">Para <b>Almacén de granja</b>: solo verá y pedirá para las granjas marcadas. Si no marcas ninguna, ve todas.</p>
+          <div id="casillas-granjas" class="casillas"></div></fieldset>
       </div>
       <button class="boton boton-primario" type="submit">Guardar usuario</button>
     </form>
@@ -79,6 +82,8 @@ export function pantallaUsuarios(cont) {
     form.nombre.value = u.nombre;
     form.rol.value = u.rol;
     form.activo.checked = u.activo;
+    form.querySelectorAll('[name=granja_usuario]').forEach((c) => { c.checked = false; });
+    api.granjasUsuario(u.id).then((gs) => gs.forEach((g) => { const c = form.querySelector(`[name=granja_usuario][value="${g.granja_id}"]`); if (c) c.checked = true; })).catch(() => {});
     form.querySelectorAll('[data-permiso]').forEach((sel) => {
       const m = sel.dataset.permiso;
       sel.value = (u.captura || []).includes(m) ? 'capturar' : (u.modulos || []).includes(m) ? 'ver' : '';
@@ -92,7 +97,7 @@ export function pantallaUsuarios(cont) {
     const boton = form.querySelector('button[type=submit]');
     boton.disabled = true;
     try {
-      await api.guardarUsuario({
+      const idUsuario = await api.guardarUsuario({
         email: form.email.value.trim(),
         nombre: form.nombre.value.trim(),
         rol: form.rol.value,
@@ -100,6 +105,7 @@ export function pantallaUsuarios(cont) {
         ver: [...form.querySelectorAll('[data-permiso]')].filter((x) => x.value).map((x) => x.dataset.permiso),
         capturar: [...form.querySelectorAll('[data-permiso]')].filter((x) => x.value === 'capturar').map((x) => x.dataset.permiso),
       });
+      await api.guardarGranjasUsuario(idUsuario, [...form.querySelectorAll('[name=granja_usuario]:checked')].map((c) => Number(c.value))).catch((e) => aviso(`Granjas: ${e.message}`, 'error'));
       aviso(`Usuario ${form.nombre.value.trim()} guardado.`);
       form.reset();
       form.activo.checked = true;
@@ -115,8 +121,10 @@ export function pantallaUsuarios(cont) {
   cargando(lista);
   (async () => {
     try {
-      modulos = await api.modulos();
+      const [mods, granjas] = await Promise.all([api.modulos(), api.granjas()]);
+      modulos = mods;
       if (!vivo) return;
+      cont.querySelector('#casillas-granjas').innerHTML = granjas.filter((g) => g.activa).map((g) => `<label class="casilla"><input type="checkbox" name="granja_usuario" value="${g.id}"> ${esc(g.nombre)}</label>`).join('');
       const grupos = [...new Set(modulos.map((m) => m.grupo || 'Otros'))];
       cont.querySelector('#casillas-modulos').innerHTML = grupos.map((g) => `
         <div class="grupo-permisos"><b>${esc(g)}</b>
