@@ -73,3 +73,11 @@ set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000033';
 select recibir_pedido_alm(1, true);                                                                -- Paraíso no recibe lo de Durazno
 select guardar_pedido_alm(jsonb_build_object('granja_id', gr('Durazno')), '[{"articulo_id": 1, "cantidad": 1}]');   -- ni pide por Durazno
 reset role;
+
+-- 0029: lo que entró a Durazno (pedido surtido a cerdos + empaque comprado a su almacén y lo que usó)
+\set ON_ERROR_STOP 1
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000032';
+select rubro, concepto, cantidad, importe, carga_costo, detalle from entradas_granja(gr('Durazno'), current_date - 7, current_date) order by rubro, concepto;
+\set ON_ERROR_STOP 0
+select count(*) from entradas_granja(gr('Paraíso'), current_date - 7, current_date);   -- Durazno no ve Paraíso
+reset role;

@@ -167,5 +167,9 @@ export const api = {
  {"id":6,"nombre":"Ramari","activa":true}, 
  {"id":5,"nombre":"Rodadero","activa":true}, 
  {"id":4,"nombre":"San Pablo","activa":true}]; },
+  async misGranjas() { return []; },
+  async entradasGranja() { return [
+    { fecha: '2026-12-01', area: 'cerdos', rubro: 'alimento', concepto: 'P-200 SMC', cantidad: 30000, unidad: 'kg', importe: 165000, sin_costo: false, carga_costo: true, detalle: 'Orden de producción #12' },
+    { fecha: '2026-12-01', area: null, rubro: 'medicamento', concepto: 'ZYTRA 1LT', cantidad: 20, unidad: 'garrafa', importe: 5909.09, sin_costo: false, carga_costo: true, detalle: 'Pedido #1 · ALMACÉN CENTRAL' }]; },
   enVivo() { return () => {}; },
 };

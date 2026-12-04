@@ -69,6 +69,11 @@ Todo en español: tablas, columnas, interfaz y mensajes.
   → `supabase/datos/0003_articulos_almacen.sql` (desde docs/almacen/Listado_de_Articulos_almacen.xlsx).
   Medicamentos del alimento llegan directo a planta (no pasan por almacén); el empaque de huevo llega directo a los
   almacenes de aves de Durazno, Paraíso y Princesita (entradas en el almacén de la granja).
+- Granjas → granja → "Lo que entró" (0029, granjas.js): `entradas_granja(granja, desde, hasta)` (security definer; respeta
+  `granja_permitida`) junta alimento (órdenes con granja destino, costo MP), salidas de almacén cargadas a la granja y
+  compras directas a su almacén (`carga_costo = false` hasta que se usan). `rubro_costo(categoria)` = renglones del
+  formato de costos (alimento, medicamento, vacuna, material veterinario, detergentes y desinfectantes, mantenimiento,
+  útiles y herramientas, uniformes, papelería, empaque, otros).
 - Almacenes de planta (`grupos_almacen`): Sorgo (zona roja 4,800 t + 10 t tolvas) y Maíz (zona amarilla 1,350 t + 10 t) separados (0023).
 - Materias primas nuevas: `crear_materia_prima()` (capturista de planta) las deja `revisada = false`; el
   administrador las revisa en Planta → Materias primas. Duplicados por `nombre_normalizado()` (sin acentos).

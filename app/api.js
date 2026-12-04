@@ -296,6 +296,7 @@ export const api = {
     }));
   },
 
+  async entradasGranja(granja, desde, hasta) { return ok(await sb.rpc('entradas_granja', { p_granja: granja, p_desde: desde, p_hasta: hasta })); },
   // ---- Almacén ----
   async almacenes() { return ok(await sb.from('almacenes').select('id,nombre,granja_id,area,activo').eq('activo', true).order('id')); },
   async misGranjas() { return ok(await sb.from('perfil_granjas').select('granja_id')); },

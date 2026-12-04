@@ -124,6 +124,14 @@ export const api = {
     return [{ granja_id: 3, granja: 'Durazno', calidad: 'Línea', cantidad: 300, kg_brutos: 6750, merma_kg: 600, kg_netos: 6150, peso_promedio: 22.5, precio_kg: 28.5, flete_kg: 0.8, precio_total_kg: 29.3, importe: 180195 }]; },
   async guardarVenta(v, r, id) { window.__venta = { v, r, id }; return 1; },
   async eliminarVenta(id) { window.__ventaEliminada = id; },
+  async entradasGranja(g, desde, hasta) { window.__entradasGranja = { g, desde, hasta }; return [
+    { fecha: f(0), area: 'cerdos', rubro: 'alimento', concepto: 'P-200 SMC', cantidad: 30000, unidad: 'kg', importe: 165000, sin_costo: false, carga_costo: true, detalle: 'Orden de producción #12' },
+    { fecha: f(-1), area: 'aves', rubro: 'alimento', concepto: 'POSTURA 1', cantidad: 20000, unidad: 'kg', importe: 112000, sin_costo: false, carga_costo: true, detalle: 'Orden de producción #10' },
+    { fecha: f(-1), area: 'cerdos', rubro: 'medicamento', concepto: 'ZYTRA 1LT', cantidad: 20, unidad: 'garrafa', importe: 5909.09, sin_costo: false, carga_costo: true, detalle: 'Pedido #1 · ALMACÉN CENTRAL' },
+    { fecha: f(-2), area: null, rubro: 'mantenimiento', concepto: 'GRAPAS', cantidad: 1, unidad: 'pieza', importe: 0, sin_costo: true, carga_costo: true, detalle: 'Pedido #1 · ALMACÉN CENTRAL' },
+    { fecha: f(-2), area: 'aves', rubro: 'vacuna', concepto: 'GRIPORK HIPRA', cantidad: 5, unidad: 'frasco', importe: 2500, sin_costo: false, carga_costo: true, detalle: 'Salida #3 · ALMACÉN CENTRAL' },
+    { fecha: f(-3), area: 'aves', rubro: 'empaque', concepto: 'CONO DE HUEVO 30 PIEZAS', cantidad: 1000, unidad: 'pieza', importe: 2500, sin_costo: false, carga_costo: false, detalle: 'Llegó a Durazno · Aves · factura EMP-1' },
+    { fecha: f(-3), area: 'aves', rubro: 'empaque', concepto: 'CONO DE HUEVO 30 PIEZAS', cantidad: 400, unidad: 'pieza', importe: 1000, sin_costo: false, carga_costo: true, detalle: 'Usado de Durazno · Aves' }]; },
   // ---- Almacén ----
   async almacenes() { return [{ id: 1, nombre: 'ALMACÉN CENTRAL', granja_id: null, area: null }, { id: 2, nombre: 'Durazno · General', granja_id: 3, area: null },
     { id: 3, nombre: 'Durazno · Aves', granja_id: 3, area: 'aves' }, { id: 4, nombre: 'Paraíso · Aves', granja_id: 7, area: 'aves' }]; },

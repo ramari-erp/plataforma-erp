@@ -239,3 +239,6 @@ td.notas-celda { white-space: normal; min-width: 200px; color: var(--texto-suave
 }
 .factura-estado { display: block; margin: 2px 0; }
 .tabla-captura input[list^="dl-art"], [data-form-surtir] input[name=surtido] { min-width: 220px; }
+.chips-filtro { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.chip-activo { background: var(--primario, #1f5f3a); color: #fff; border-color: transparent; }
+.fila-tenue td { color: var(--texto-suave, #666); }

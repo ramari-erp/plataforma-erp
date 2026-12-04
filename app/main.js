@@ -13,7 +13,7 @@ import { sesion } from './sesion.js';
 const MODULOS = [
   { codigo: 'inicio',   nombre: 'Inicio',              listo: true },
   { codigo: 'planta',   nombre: 'Planta de alimentos', listo: true },
-  { codigo: 'granjas',  nombre: 'Granjas y casetas',   listo: true },
+  { codigo: 'granjas',  nombre: 'Granjas',             listo: true },
   { codigo: 'ventas',   nombre: 'Ventas',              listo: true },
   { codigo: 'compras',  nombre: 'Compras',             fase: 2, contenido: 'Compras y pagos: proveedor, factura, pagado, anticipo y saldo.' },
   { codigo: 'cerdos',   nombre: 'Cerdos',              fase: 3, contenido: 'Resumen del año, sitio 1, sitio 2, sitio 3, reemplazos y gestaciones; inventario por caseta, tolvas y ventas.' },

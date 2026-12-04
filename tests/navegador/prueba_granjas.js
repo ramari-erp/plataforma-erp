@@ -14,7 +14,13 @@ const S = __dirname, R = path.resolve(__dirname, '../..'), OUT = process.env.SAL
     await pg.goto('http://local/#/granjas'); await pg.waitForSelector('.acceso');
     console.log(nombre, 'tarjetas:', await pg.$$eval('#resumen-granjas .acceso', (l) => l.map((x) => x.innerText.replace(/\n/g, ' — ')).join(' | ')));
     const idLaRed = await pg.$$eval('#resumen-granjas .acceso', (l) => l.find((x) => x.textContent.includes('La Red')).getAttribute('href'));
-    await pg.goto('http://local/' + idLaRed); await pg.waitForSelector('#detalle-granja table');
+    await pg.goto('http://local/' + idLaRed); await pg.waitForSelector('#resultado-entradas-granja table');
+    console.log(nombre, 'lo que entró:', (await pg.textContent('#resultado-entradas-granja .kpis')).replace(/\s+/g, ' '));
+    console.log(nombre, 'por rubro:', (await pg.textContent('#resultado-entradas-granja table')).replace(/\s+/g, ' ').slice(0, 300));
+    await pg.screenshot({ path: `${OUT}/${nombre}-granja-entradas.png`, fullPage: true });
+    await pg.click('[data-grupo="medicamento"]');
+    console.log(nombre, 'filtro medicamentos:', await pg.$$eval('#resultado-entradas-granja table >> nth=1', () => 0).catch(() => 0), (await pg.$$eval('#resultado-entradas-granja table', (t) => t.at(-1).querySelectorAll('tbody tr').length)));
+    await pg.click('[data-pestana="casetas"]'); await pg.waitForSelector('#contenido-granja table');
     console.log(nombre, 'filas La Red:', await pg.$$eval('#detalle-granja tbody tr', (r) => r.length));
     await pg.screenshot({ path: `${OUT}/${nombre}-granjas.png`, fullPage: true });
     const ancho = await pg.evaluate(() => document.documentElement.scrollWidth);
