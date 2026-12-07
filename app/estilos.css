@@ -285,3 +285,6 @@ td.notas-celda { white-space: normal; min-width: 200px; color: var(--texto-suave
 .parvada header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .parvada .acciones { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .encabezado-seccion { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.grafica-leyenda i.punteada { background: none; border-top: 2px dashed; height: 0; width: 14px; border-radius: 0; vertical-align: 3px; }
+.curvas-parvadas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 12px; }
+.curvas-parvadas h4 { margin: 0 0 2px; }

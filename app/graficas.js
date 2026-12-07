@@ -23,7 +23,7 @@ function escala(valores, { min0 = true } = {}) {
 
 function leyenda(series) {
   if (series.length < 2) return '';
-  return `<div class="grafica-leyenda">${series.map((s) => `<span><i style="background:${s.color}"></i>${esc(s.nombre)}</span>`).join('')}</div>`;
+  return `<div class="grafica-leyenda">${series.map((s) => `<span><i class="${s.punteada ? 'punteada' : ''}" style="${s.punteada ? `border-color:${s.color}` : `background:${s.color}`}"></i>${esc(s.nombre)}</span>`).join('')}</div>`;
 }
 
 // Cuadro con los valores de una posición x.
@@ -62,10 +62,10 @@ export function graficaLineas(cont, { etiquetas, series, formato = String, forma
   cont.innerHTML = `${leyenda(series)}<div class="grafica-zona">
     <svg viewBox="0 0 ${W} ${ALTO}" role="img" aria-label="${esc(titulo)}">
       ${ejeY(W, y, marcas, formatoEje)}
-      ${etiquetas.map((e, i) => (i % cadaCuanto === 0 || i === n - 1 ? `<text class="eje" x="${x(i)}" y="${ALTO - 8}" text-anchor="middle">${esc(e)}</text>` : '')).join('')}
+      ${etiquetas.map((e, i) => (i % cadaCuanto === 0 || i === n - 1 ? `<text class="eje" x="${x(i)}" y="${ALTO - 8}" text-anchor="${i === n - 1 && n > 1 ? 'end' : i === 0 ? 'start' : 'middle'}">${esc(e)}</text>` : '')).join('')}
       <line class="guia" y1="${M.arriba}" y2="${ALTO - M.abajo}" style="display:none"/>
-      ${series.map((s) => `<path d="${trazo(s)}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-        ${s.valores.map((v, i) => (v != null && (i === n - 1 || s.valores[i - 1] == null) ? `<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="${s.color}" class="punto"/>` : '')).join('')}`).join('')}
+      ${series.map((s) => `<path d="${trazo(s)}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"${s.punteada ? ' stroke-dasharray="5 4"' : ''}/>
+        ${s.punteada ? '' : s.valores.map((v, i) => (v != null && (i === n - 1 || s.valores[i - 1] == null) ? `<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="${s.color}" class="punto"/>` : '')).join('')}`).join('')}
     </svg><div class="grafica-cuadro" hidden></div></div>`;
   conCuadro(cont, n, M.izquierda, ancho, (i) => `<b>${esc(etiquetas[i])}</b>${series.map((s) => `<span><i style="background:${s.color}"></i>${esc(s.nombre)}: ${s.valores[i] == null ? '—' : esc(formato(s.valores[i]))}</span>`).join('')}`);
 }

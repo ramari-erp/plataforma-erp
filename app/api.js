@@ -435,6 +435,10 @@ export const api = {
   async trasladarParvada(lote, fecha, destino, casetas, costoAve) {
     return ok(await sb.rpc('trasladar_parvada', { p_lote: lote, p_fecha: fecha, p_destino: destino, p_casetas: casetas, p_costo_ave: costoAve ?? null }));
   },
+  async semanasParvadas(desde) { return ok(await sb.from('v_aves_semana_parvada').select('*').gte('hasta', desde).order('semana')); },
+  async kgEsperadosCurva(lote, desde, semanaDesecho) {
+    return ok(await sb.rpc('kg_esperados_curva', { p_lote: lote, p_desde: desde, p_semana_desecho: semanaDesecho ?? null, p_desempeno: null }));
+  },
   async depreciacionAves(desde, hasta) { return ok(await sb.rpc('depreciacion_aves', { p_desde: desde, p_hasta: hasta })); },
   async existenciasAves(granja) { return ok(await sb.rpc('existencias_aves', { p_granja: granja })); },
   async consumosAves(granja, desde, hasta) { return ok(await sb.rpc('consumos_aves', { p_granja: granja, p_desde: desde, p_hasta: hasta })); },

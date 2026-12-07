@@ -74,11 +74,12 @@ function resumen(zona, ctx, sigue) {
     cargando(res);
     try {
       const hasta = hoy(), desde = hoy(-Number(f.dias.value) + 1);
-      const [dia, casetasDia, alimento, inventario] = await Promise.all([
+      const [dia, casetasDia, alimento, inventario, semanas] = await Promise.all([
         api.avesGranjaDia(masDias(desde, -7), hasta), api.avesDiario({ desde: hoy(-15), hasta }),
-        api.alimentoAves(lunes(desde), hasta), api.avesInventario()]);
+        api.alimentoAves(lunes(desde), hasta), api.avesInventario(), api.semanasParvadas(hoy(-7 * 12)).catch(() => [])]);
       if (!sigue()) return;
       pintarResumen(res, ctx, { desde, hasta, dia, casetasDia, alimento, inventario });
+      curvasParvadas(res, ctx, semanas);
     } catch (e) { if (sigue()) errorEn(res, e); }
   };
   f.addEventListener('change', cargar);
@@ -194,4 +195,31 @@ function pintarResumen(res, ctx, { desde, hasta, dia, casetasDia, alimento, inve
     formato: (v) => `${n0.format(v)} kg`, formatoEje: (v) => `${n0.format(v / 1000)} t`, titulo: 'Alimento por semana' });
   graficaBarras(res.querySelector('#g-huevo'), { etiquetas: semanas.map(etiquetaSem), series: postura.map((g) => ({ nombre: g.nombre, color: g.color, valores: porSemana(per, g, 'kg_huevo') })),
     formato: (v) => `${n0.format(v)} kg`, formatoEje: (v) => `${n0.format(v / 1000)} t`, titulo: 'Huevo por semana' });
+}
+
+// Postura real de cada parvada por semana de edad contra la curva estándar de su línea.
+function curvasParvadas(res, ctx, semanas) {
+  const lotes = [...new Map(semanas.filter((x) => x.curva && ctx.granjas.some((g) => g.id === x.granja_id)).map((x) => [x.lote_id, x])).values()];
+  if (!lotes.length) return;
+  const sec = document.createElement('section');
+  sec.className = 'tarjeta margen-arriba';
+  sec.id = 'curvas-aves';
+  sec.innerHTML = `<h3>Postura contra la curva estándar de su línea</h3>
+    <p class="nota">Por semana de edad de la parvada. La línea punteada es la guía de la línea genética (lo ideal); el porcentaje dice qué tanto de lo ideal se logra.</p>
+    <div class="curvas-parvadas">${lotes.map((l) => `<div data-lote="${l.lote_id}"><h4></h4><p class="nota"></p><div class="grafica"></div></div>`).join('')}</div>`;
+  res.append(sec);
+  lotes.forEach((l) => {
+    const filas = semanas.filter((x) => x.lote_id === l.lote_id && x.postura_real != null).sort((a, b) => a.semana - b.semana);
+    const z = sec.querySelector(`[data-lote="${l.lote_id}"]`), g = ctx.granjas.find((x) => x.id === l.granja_id);
+    const ult = filas.slice(-8), dias = ult.reduce((s, x) => s + x.dias, 0);
+    const pct = dias ? ult.reduce((s, x) => s + Number(x.pct_estandar) * x.dias, 0) / dias : null;
+    const pr = ult.filter((x) => x.peso_real), peso = pr.length ? pr.reduce((s, x) => s + Number(x.peso_real), 0) / pr.length : null;
+    z.querySelector('h4').textContent = `${l.granja} · ${l.parvada}`;
+    z.querySelector('.nota').innerHTML = `${esc(l.curva)} · semana ${filas.at(-1)?.semana ?? '—'} de edad${pct != null ? ` · <b>${n1.format(pct)} % del estándar</b> (últimas ${ult.length} semanas)` : ''}
+      ${peso ? ` · peso ${n1.format(peso)} g contra ${n1.format(ult.at(-1).peso_estandar)} g` : ''}${filas.at(-1)?.semana > 100 ? ' · después de la semana 100 se compara con la 100' : ''}`;
+    graficaLineas(z.querySelector('.grafica'), { etiquetas: filas.map((x) => `sem ${x.semana}`), min0: false,
+      series: [{ nombre: 'Real', color: g?.color || colorSerie(0), valores: filas.map((x) => Number(x.postura_real)) },
+        { nombre: `Estándar ${l.curva}`, color: 'var(--texto-suave)', punteada: true, valores: filas.map((x) => Number(x.postura_estandar)) }],
+      formato: (v) => `${n1.format(v)} %`, formatoEje: (v) => `${v} %`, titulo: `Postura de ${l.parvada} contra el estándar` });
+  });
 }

@@ -56,7 +56,8 @@ function listaParvadas(zona, ctx, parvadas, recargar) {
       <div><dt>Línea · edad</dt><dd>${esc(p.linea_genetica || '—')}${p.edad_semanas != null ? ` · ${p.edad_semanas} semanas` : ''}</dd></div>
       ${p.etapa === 'crianza' ? `<div><dt>Pollitas recibidas</dt><dd>${n0.format(p.aves_recibidas || 0)}${p.costo_compra ? ` · ${fmt.dinero(p.costo_compra)}` : ''}</dd></div>`
         : `<div><dt>Valor por ave al iniciar</dt><dd>${p.costo_ave_inicio == null ? '<span class="estado estado-pendiente">Falta capturar</span>' : `${precio4(p.costo_ave_inicio)} <small>desde ${diaCorto(p.fecha_valor)}</small>`}</dd></div>
-          <div><dt>Depreciación por kg de huevo</dt><dd>${p.depreciacion_kg == null ? '—' : precio4(p.depreciacion_kg)}<small>desecho ${fmt.dinero(p.valor_desecho_ave)} · ${n0.format(p.kg_huevo_ave)} kg de huevo por ave</small></dd></div>`}
+          <div><dt>Depreciación por kg de huevo</dt><dd>${p.depreciacion_kg == null ? '—' : precio4(p.depreciacion_kg)}<small>desecho ${fmt.dinero(p.valor_desecho_ave)} · le quedan ${n2.format(p.kg_huevo_ave)} kg de huevo por ave · desecho a la semana ${p.semana_desecho}</small></dd></div>`}
+      ${p.curva ? `<div><dt>Contra el estándar</dt><dd>${p.desempeno_pct == null ? '—' : `${n2.format(p.desempeno_pct)} %`}<small>${esc(p.curva)} · últimas 8 semanas</small></dd></div>` : ''}
     </dl>
     ${p.notas ? `<p class="nota">${esc(p.notas)}</p>` : ''}
     <div class="acciones">
@@ -103,12 +104,29 @@ function editarParvada(z, p, recargar) {
       : `<label>Valor por ave $<input type="number" name="costo_ave_inicio" min="0" step="0.0001" value="${p.costo_ave_inicio ?? ''}"></label>
          <label>A la fecha<input type="date" name="fecha_valor" value="${p.fecha_valor || p.fecha_inicio || ''}"></label>`}
     <label>Valor de desecho por ave $<input type="number" name="valor_desecho_ave" min="0" step="0.01" value="${p.valor_desecho_ave}"></label>
-    <label>Kg de huevo por ave en su vida<input type="number" name="kg_huevo_ave" min="1" step="0.1" value="${p.kg_huevo_ave}"></label>
+    <label>Semana de desecho<input type="number" name="semana_desecho" min="30" max="130" step="1" value="${p.semana_desecho ?? 100}"></label>
+    <label class="ancho2">Kg de huevo que le quedan por ave <small>(desde la fecha del valor; vacío = con la curva)</small>
+      <input type="number" name="kg_huevo_ave" min="0.1" step="0.01" value="${p.kg_huevo_ave}"></label>
+    <p class="ancho-total nota" data-sugerencia></p>
     <label class="ancho-total">Notas<input name="notas" value="${esc(p.notas || '')}"></label></div>
-    <datalist id="lineas-aves"><option value="Bovans"><option value="Hy-Line"><option value="Lohmann"><option value="Isa Brown"></datalist>
+    <datalist id="lineas-aves"><option value="Bovans White"><option value="Hy-Line W-80"><option value="Lohmann"><option value="Isa Brown"></datalist>
     <button class="boton boton-primario" type="submit">Guardar</button> <button class="boton" type="button" data-cancelar>Cancelar</button></form>`;
   const f = z.querySelector('form');
   f.querySelector('[data-cancelar]').onclick = () => { z.innerHTML = ''; };
+  // Sugerencia con la curva de la línea × lo que realmente rinde la parvada
+  const sugerir = async () => {
+    const zs = f.querySelector('[data-sugerencia]'), desde = f.fecha_valor?.value || p.fecha_traslado || p.fecha_inicio;
+    if (!zs || !p.curva || !desde) return;
+    try {
+      const kg = await api.kgEsperadosCurva(p.lote_id, desde, Number(f.semana_desecho.value) || null);
+      zs.innerHTML = kg == null ? 'Con esa edad ya pasó la semana de desecho: súbela o escribe los kg a mano.'
+        : `Con la curva ${esc(p.curva)} al ${p.desempeno_pct == null ? 85 : n2.format(p.desempeno_pct)} % del estándar, desde el ${diaCorto(desde)} hasta la semana ${f.semana_desecho.value}: <b>${n2.format(kg)} kg por ave</b>
+          <button type="button" class="boton boton-chico" data-usar="${kg}">Usar</button>`;
+      zs.querySelector('[data-usar]')?.addEventListener('click', (ev) => { f.kg_huevo_ave.value = ev.target.dataset.usar; });
+    } catch (e) { zs.textContent = ''; }
+  };
+  ['fecha_valor', 'semana_desecho'].forEach((n) => f[n]?.addEventListener('change', sugerir));
+  sugerir();
   f.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const datos = Object.fromEntries(new FormData(f).entries());
@@ -161,7 +179,7 @@ function nuevaParvada(z, ctx, recargar) {
       <label class="solo-crianza">Costo total de la compra $<input type="number" name="costo_compra" min="0" step="0.01"></label>
       <label class="solo-postura oculto">Valor por ave $<input type="number" name="costo_ave_inicio" min="0" step="0.0001"></label>
       <label class="ancho-total">Notas<input name="notas"></label></div>
-    <datalist id="lineas-nueva"><option value="Bovans"><option value="Hy-Line"><option value="Lohmann"></datalist>
+    <datalist id="lineas-nueva"><option value="Bovans White"><option value="Hy-Line W-80"><option value="Lohmann"></datalist>
     <div class="casetas-nueva"></div>
     <p class="nota solo-crianza">Mientras no exista el módulo de Compras, el costo de la pollita se captura aquí; después se ligará a la compra.</p>
     <button class="boton boton-primario" type="submit">Registrar parvada</button> <button class="boton" type="button" data-cancelar>Cancelar</button></form>`;

@@ -95,6 +95,11 @@ Todo en español: tablas, columnas, interfaz y mensajes.
   Consumos: `registrar_consumo_aves()` = salida del almacén de la granja (general o aves) con recibe 'Consumo de granja';
   gastos directos en `gastos_granja` (rubros fijos; también salen en "Lo que entró"). Alimento del resumen = `alimento_aves()`
   (viajes de planta) hasta que existan las tolvas. Historia: `scripts/generar_aves_historia.py` → `supabase/datos/0004_aves_historia.sql`.
+  Curvas (0033): `curvas_estandar_aves` (Bovans White, Hy-Line W-80; semanas 18–100, de las guías en docs/aves/ con
+  `scripts/generar_curvas_aves.py` → datos/0005); `curva_linea(linea_genetica)`; `v_aves_semana_parvada` = real vs estándar por
+  semana de edad (días < 20 % de postura no cuentan); `desempeno_parvada()` = % del estándar últimas 8 semanas. `kg_huevo_ave` =
+  kg que LE QUEDAN por ave desde `fecha_valor` hasta `semana_desecho`: `kg_esperados_curva()` (curva ave-día × desempeño; pasada la
+  semana 100 usa la 100); se llena solo al trasladar y en guardar_parvada si viene vacío.
 - Almacenes de planta (`grupos_almacen`): Sorgo (zona roja 4,800 t + 10 t tolvas) y Maíz (zona amarilla 1,350 t + 10 t) separados (0023).
 - Materias primas nuevas: `crear_materia_prima()` (capturista de planta) las deja `revisada = false`; el
   administrador las revisa en Planta → Materias primas. Duplicados por `nombre_normalizado()` (sin acentos).

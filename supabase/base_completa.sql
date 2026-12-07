@@ -2,7 +2,7 @@
 -- base_completa.sql — GENERADO por scripts/juntar_base.sh; no editar a mano.
 -- Instala la base completa en un proyecto de Supabase NUEVO (vacío), en un solo paso.
 -- En la base que ya está en uso NO se corre: ahí se siguen corriendo solo las migraciones nuevas.
--- Contiene, en orden: 37 archivos.
+-- Contiene, en orden: 39 archivos.
 -- =====================================================================
 
 -- >>>>>>>>>> migrations/0001_base.sql
@@ -7023,3 +7023,333 @@ insert into aves_diario (fecha, granja_id, mortalidad, huevo_linea, huevo_sucio,
 select d.fecha, g.id, d.mortalidad, d.huevo_linea, d.huevo_sucio, d.huevo_semisucio, d.huevo_jumbo, d.huevo_roto, d.huevo_blando, d.peso, d.notas
 from datos d join granjas g on g.nombre = d.granja
 on conflict (fecha, granja_id, coalesce(caseta_id, 0)) do update set mortalidad = excluded.mortalidad, huevo_linea = excluded.huevo_linea, huevo_sucio = excluded.huevo_sucio, huevo_semisucio = excluded.huevo_semisucio, huevo_jumbo = excluded.huevo_jumbo, huevo_roto = excluded.huevo_roto, huevo_blando = excluded.huevo_blando, peso_huevo_g = excluded.peso_huevo_g, notas = excluded.notas;
+
+-- >>>>>>>>>> migrations/0033_curvas_estandar_aves.sql
+-- =====================================================================
+-- 0033_curvas_estandar_aves.sql — Curvas estándar de las líneas (Bovans White, Hy-Line W-80) y comparación real vs estándar.
+--
+--   · curvas_estandar_aves: por línea y semana de edad (18–100): % postura, peso del huevo, consumo, mortalidad acumulada
+--     (datos en supabase/datos/0005_curvas_estandar_aves.sql, sacados de las guías en docs/aves/).
+--   · v_aves_semana_parvada: postura y peso reales de cada parvada por semana de edad contra su curva (% del estándar).
+--   · kg_esperados_curva(): kg de huevo que le quedan a cada ave desde una fecha hasta la semana de desecho, según la curva
+--     multiplicada por el desempeño real de la granja (su curva siempre está por debajo del estándar). Es el divisor de la
+--     depreciación: (valor por ave − desecho) ÷ kg que le quedan. Después de la semana 100 se usa la semana 100.
+--   · parvadas.semana_desecho (100 por omisión). guardar_parvada y trasladar_parvada calculan kg_huevo_ave con la curva
+--     cuando no se escribe a mano.
+-- =====================================================================
+
+create table curvas_estandar_aves (
+  linea                text not null,
+  semana               int not null check (semana between 1 and 130),
+  postura_min          numeric(5,2),
+  postura_max          numeric(5,2),
+  postura_pct          numeric(5,2) not null,       -- ave-día; Hy-Line: punto medio del rango
+  peso_huevo_g         numeric(5,2),
+  consumo_g            numeric(6,1),
+  mortalidad_acum_pct  numeric(5,2),
+  primary key (linea, semana)
+);
+alter table curvas_estandar_aves enable row level security;
+create policy leer on curvas_estandar_aves for select to authenticated using (puede_ver('aves'));
+create policy borrar on curvas_estandar_aves for delete to authenticated using (es_admin());
+
+-- Curva que corresponde a la línea escrita en la parvada.
+create or replace function curva_linea(p_linea text) returns text
+language sql immutable as $$
+  select case when p_linea ilike '%bovans%' then 'Bovans White'
+              when p_linea ilike '%hy%line%' or p_linea ilike '%w%80%' then 'Hy-Line W-80' end;
+$$;
+
+alter table parvadas add column if not exists semana_desecho int not null default 100 check (semana_desecho between 30 and 130);
+
+-- Real contra estándar por parvada y semana de edad.
+create or replace view v_aves_semana_parvada with (security_invoker = true) as
+with dia as (
+  select d.lote_id, d.fecha, sum(d.huevos) as huevos, sum(d.aves) as aves, sum(d.mortalidad) as mortalidad,
+         sum(d.kg_huevo) as kg_huevo, sum(d.huevos) filter (where d.peso_huevo_g is not null) as huevos_pesados
+  from v_aves_diario d where d.lote_id is not null group by d.lote_id, d.fecha
+), sem as (
+  select x.lote_id, floor((x.fecha - p.fecha_nacimiento) / 7.0)::int as semana, min(x.fecha) as desde, max(x.fecha) as hasta,
+         -- días con postura menor a 20 % se toman como captura incompleta y no entran a la comparación
+         count(*) filter (where x.huevos > 0.2 * x.aves) as dias, sum(x.huevos) filter (where x.huevos > 0.2 * x.aves) as huevos,
+         sum(x.aves) filter (where x.huevos > 0.2 * x.aves) as ave_dias, sum(x.mortalidad) as mortalidad, sum(x.kg_huevo) as kg_huevo,
+         sum(x.huevos_pesados) as huevos_pesados
+  from dia x join parvadas p on p.lote_id = x.lote_id
+  where p.fecha_nacimiento is not null
+  group by x.lote_id, 2
+)
+select s.lote_id, l.codigo as parvada, l.granja_id, g.nombre as granja, curva_linea(p.linea_genetica) as curva, s.semana, s.desde, s.hasta,
+       s.dias, s.huevos, s.mortalidad, s.kg_huevo,
+       case when s.ave_dias > 0 then round(100.0 * s.huevos / s.ave_dias, 2) end as postura_real,
+       c.postura_pct as postura_estandar, c.postura_min, c.postura_max,
+       case when s.huevos_pesados > 0 then round(1000 * s.kg_huevo / s.huevos_pesados, 2) end as peso_real,
+       c.peso_huevo_g as peso_estandar,
+       case when s.ave_dias > 0 and c.postura_pct > 0 then round(100.0 * (100.0 * s.huevos / s.ave_dias) / c.postura_pct, 1) end as pct_estandar
+from sem s join lotes l on l.id = s.lote_id join parvadas p on p.lote_id = s.lote_id
+left join granjas g on g.id = l.granja_id
+left join curvas_estandar_aves c on c.linea = curva_linea(p.linea_genetica) and c.semana = least(s.semana, 100);
+
+-- Desempeño real (% del estándar en postura) de las últimas 8 semanas con datos de una parvada; sin datos, el de todas.
+create or replace function desempeno_parvada(p_lote bigint) returns numeric
+language sql stable security definer set search_path = public as $$
+  with ult as (
+    select pct_estandar, dias from v_aves_semana_parvada where lote_id = p_lote and pct_estandar is not null and dias >= 3
+    order by semana desc limit 8
+  ), todas as (
+    select pct_estandar, dias from v_aves_semana_parvada w where pct_estandar is not null and dias >= 3
+      and semana >= (select max(semana) - 7 from v_aves_semana_parvada x where x.lote_id = w.lote_id)
+  )
+  select round(coalesce((select sum(pct_estandar * dias) / nullif(sum(dias), 0) from ult),
+                        (select sum(pct_estandar * dias) / nullif(sum(dias), 0) from todas)), 1);
+$$;
+
+-- Kg de huevo que le quedan a cada ave desde p_desde hasta la semana de desecho (curva × desempeño %).
+create or replace function kg_esperados_curva(p_lote bigint, p_desde date, p_semana_desecho int default null, p_desempeno numeric default null)
+returns numeric
+language plpgsql stable security definer set search_path = public as $$
+declare v_p parvadas; v_curva text; v_edad numeric; v_fin int; v_kg numeric := 0; v_des numeric; w int; v_c curvas_estandar_aves;
+begin
+  select * into v_p from parvadas where lote_id = p_lote;
+  v_curva := curva_linea(v_p.linea_genetica);
+  if v_curva is null or v_p.fecha_nacimiento is null or p_desde is null then return null; end if;
+  v_fin := coalesce(p_semana_desecho, v_p.semana_desecho, 100);
+  v_edad := (p_desde - v_p.fecha_nacimiento) / 7.0;           -- semanas con fracción
+  v_des := coalesce(p_desempeno, desempeno_parvada(p_lote), 85) / 100.0;
+  for w in floor(v_edad)::int .. v_fin - 1 loop
+    select * into v_c from curvas_estandar_aves where linea = v_curva and semana = greatest(18, least(w, 100));
+    if w < 18 then continue; end if;
+    v_kg := v_kg + v_c.postura_pct / 100.0 * v_c.peso_huevo_g * 7 / 1000.0
+                 * case when w = floor(v_edad) then 1 - (v_edad - floor(v_edad)) else 1 end;
+  end loop;
+  return case when v_kg > 0.05 then round(v_kg * v_des, 2) end;
+end $$;
+
+create or replace view v_parvadas with (security_invoker = true) as
+select l.id as lote_id, l.codigo, l.granja_id, g.nombre as granja, l.fecha_inicio, l.fecha_cierre,
+       p.linea_genetica, p.fecha_nacimiento,
+       case when p.fecha_nacimiento is not null then floor((current_date - p.fecha_nacimiento) / 7.0)::int end as edad_semanas,
+       p.etapa, p.granja_crianza_id, gc.nombre as granja_crianza, p.aves_recibidas, p.costo_compra, p.fecha_traslado,
+       p.costo_ave_inicio, p.fecha_valor, p.valor_desecho_ave, p.kg_huevo_ave,
+       case when p.costo_ave_inicio is not null then round((p.costo_ave_inicio - p.valor_desecho_ave) / p.kg_huevo_ave, 4) end as depreciacion_kg,
+       aves_lote(l.id, current_date) as aves,
+       (select string_agg(c.nombre, ', ' order by c.orden) from caseta_lotes cl join casetas c on c.id = cl.caseta_id
+         where cl.lote_id = l.id and cl.desde <= current_date and (cl.hasta is null or cl.hasta >= current_date)) as casetas,
+       p.notas,
+       p.semana_desecho, curva_linea(p.linea_genetica) as curva, desempeno_parvada(l.id) as desempeno_pct
+from lotes l join parvadas p on p.lote_id = l.id
+left join granjas g on g.id = l.granja_id left join granjas gc on gc.id = p.granja_crianza_id
+where l.area = 'aves';
+
+-- Datos de la parvada. kg_huevo_ave vacío = se calcula con la curva desde la fecha del valor.
+create or replace function guardar_parvada(p_lote bigint, p jsonb) returns void
+language plpgsql security definer set search_path = public as $$
+declare v_valor date;
+begin
+  if not aves_capturar((select granja_id from lotes where id = p_lote)) then raise exception 'No tienes permiso'; end if;
+  update lotes set codigo = coalesce(upper(nullif(trim(p->>'codigo'), '')), codigo) where id = p_lote;
+  update parvadas set linea_genetica = nullif(trim(p->>'linea_genetica'), ''), fecha_nacimiento = nullif(p->>'fecha_nacimiento', '')::date,
+         costo_ave_inicio = nullif(p->>'costo_ave_inicio', '')::numeric,
+         fecha_valor = case when nullif(p->>'costo_ave_inicio', '') is null then null
+                            else coalesce(nullif(p->>'fecha_valor', '')::date, fecha_valor, fecha_traslado, current_date) end,
+         valor_desecho_ave = coalesce(nullif(p->>'valor_desecho_ave', '')::numeric, valor_desecho_ave),
+         semana_desecho = coalesce(nullif(p->>'semana_desecho', '')::int, semana_desecho),
+         costo_compra = case when p ? 'costo_compra' then nullif(p->>'costo_compra', '')::numeric else costo_compra end,
+         notas = nullif(trim(p->>'notas'), '')
+   where lote_id = p_lote
+   returning fecha_valor into v_valor;
+  update parvadas set kg_huevo_ave = coalesce(nullif(p->>'kg_huevo_ave', '')::numeric,
+                                              kg_esperados_curva(p_lote, coalesce(v_valor, fecha_traslado, current_date)), kg_huevo_ave)
+   where lote_id = p_lote;
+end $$;
+
+-- Al trasladar a postura también se calcula con la curva cuántos kg de huevo pondrá cada ave hasta su desecho.
+create or replace function fijar_kg_curva_traslado() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v numeric;
+begin
+  if new.etapa = 'postura' and old.etapa = 'crianza' then
+    v := kg_esperados_curva(new.lote_id, coalesce(new.fecha_valor, new.fecha_traslado, current_date), new.semana_desecho);
+    if v is not null then new.kg_huevo_ave := v; end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists kg_curva_traslado on parvadas;
+create trigger kg_curva_traslado before update on parvadas for each row execute function fijar_kg_curva_traslado();
+
+revoke execute on function desempeno_parvada(bigint), kg_esperados_curva(bigint, date, int, numeric), guardar_parvada(bigint, jsonb) from anon;
+
+-- >>>>>>>>>> datos/0005_curvas_estandar_aves.sql
+-- Generado por scripts/generar_curvas_aves.py desde las guías de las líneas (docs/aves/). Repetible.
+with datos (linea, semana, postura_min, postura_max, postura_pct, peso_huevo_g, consumo_g, mortalidad_acum_pct) as (values
+  ('Bovans White', 18, 3.0, 3.0, 3.0, 40.1, 78.0, 0.1),
+  ('Bovans White', 19, 13.2, 13.2, 13.2, 43.0, 84.0, 0.2),
+  ('Bovans White', 20, 44.5, 44.5, 44.5, 46.1, 89.0, 0.3),
+  ('Bovans White', 21, 67.6, 67.6, 67.6, 48.6, 93.0, 0.3),
+  ('Bovans White', 22, 82.4, 82.4, 82.4, 50.8, 97.0, 0.4),
+  ('Bovans White', 23, 91.1, 91.1, 91.1, 52.7, 100.0, 0.5),
+  ('Bovans White', 24, 94.8, 94.8, 94.8, 54.4, 102.0, 0.6),
+  ('Bovans White', 25, 95.6, 95.6, 95.6, 55.7, 104.0, 0.7),
+  ('Bovans White', 26, 96.1, 96.1, 96.1, 56.7, 105.0, 0.8),
+  ('Bovans White', 27, 96.4, 96.4, 96.4, 57.6, 106.0, 0.8),
+  ('Bovans White', 28, 96.6, 96.6, 96.6, 58.3, 107.0, 0.9),
+  ('Bovans White', 29, 96.7, 96.7, 96.7, 58.9, 108.0, 1.0),
+  ('Bovans White', 30, 96.8, 96.8, 96.8, 59.4, 109.0, 1.1),
+  ('Bovans White', 31, 97.0, 97.0, 97.0, 59.8, 110.0, 1.2),
+  ('Bovans White', 32, 96.9, 96.9, 96.9, 60.1, 110.0, 1.3),
+  ('Bovans White', 33, 96.8, 96.8, 96.8, 60.3, 110.0, 1.3),
+  ('Bovans White', 34, 96.7, 96.7, 96.7, 60.5, 110.0, 1.4),
+  ('Bovans White', 35, 96.6, 96.6, 96.6, 60.7, 110.0, 1.5),
+  ('Bovans White', 36, 96.5, 96.5, 96.5, 60.9, 110.0, 1.6),
+  ('Bovans White', 37, 96.4, 96.4, 96.4, 61.0, 110.0, 1.7),
+  ('Bovans White', 38, 96.2, 96.2, 96.2, 61.2, 110.0, 1.8),
+  ('Bovans White', 39, 96.1, 96.1, 96.1, 61.3, 110.0, 1.8),
+  ('Bovans White', 40, 95.9, 95.9, 95.9, 61.5, 110.0, 1.9),
+  ('Bovans White', 41, 95.8, 95.8, 95.8, 61.6, 110.0, 2.0),
+  ('Bovans White', 42, 95.6, 95.6, 95.6, 61.7, 110.0, 2.1),
+  ('Bovans White', 43, 95.4, 95.4, 95.4, 61.8, 110.0, 2.2),
+  ('Bovans White', 44, 95.3, 95.3, 95.3, 61.9, 110.0, 2.3),
+  ('Bovans White', 45, 95.1, 95.1, 95.1, 62.0, 110.0, 2.4),
+  ('Bovans White', 46, 94.9, 94.9, 94.9, 62.1, 110.0, 2.4),
+  ('Bovans White', 47, 94.6, 94.6, 94.6, 62.1, 110.0, 2.5),
+  ('Bovans White', 48, 94.4, 94.4, 94.4, 62.2, 110.0, 2.6),
+  ('Bovans White', 49, 94.2, 94.2, 94.2, 62.3, 110.0, 2.7),
+  ('Bovans White', 50, 93.9, 93.9, 93.9, 62.4, 110.0, 2.8),
+  ('Bovans White', 51, 93.7, 93.7, 93.7, 62.4, 110.0, 2.9),
+  ('Bovans White', 52, 93.4, 93.4, 93.4, 62.5, 110.0, 2.9),
+  ('Bovans White', 53, 93.2, 93.2, 93.2, 62.6, 110.0, 3.0),
+  ('Bovans White', 54, 92.9, 92.9, 92.9, 62.6, 110.0, 3.1),
+  ('Bovans White', 55, 92.7, 92.7, 92.7, 62.7, 110.0, 3.2),
+  ('Bovans White', 56, 92.4, 92.4, 92.4, 62.7, 110.0, 3.3),
+  ('Bovans White', 57, 92.1, 92.1, 92.1, 62.8, 110.0, 3.4),
+  ('Bovans White', 58, 91.8, 91.8, 91.8, 62.8, 110.0, 3.4),
+  ('Bovans White', 59, 91.5, 91.5, 91.5, 62.9, 110.0, 3.5),
+  ('Bovans White', 60, 91.2, 91.2, 91.2, 62.9, 110.0, 3.6),
+  ('Bovans White', 61, 90.9, 90.9, 90.9, 63.0, 110.0, 3.7),
+  ('Bovans White', 62, 90.6, 90.6, 90.6, 63.0, 110.0, 3.8),
+  ('Bovans White', 63, 90.3, 90.3, 90.3, 63.0, 110.0, 3.9),
+  ('Bovans White', 64, 90.0, 90.0, 90.0, 63.1, 110.0, 3.9),
+  ('Bovans White', 65, 89.6, 89.6, 89.6, 63.1, 110.0, 4.0),
+  ('Bovans White', 66, 89.3, 89.3, 89.3, 63.1, 110.0, 4.1),
+  ('Bovans White', 67, 89.0, 89.0, 89.0, 63.1, 110.0, 4.2),
+  ('Bovans White', 68, 88.6, 88.6, 88.6, 63.1, 110.0, 4.3),
+  ('Bovans White', 69, 88.3, 88.3, 88.3, 63.1, 110.0, 4.4),
+  ('Bovans White', 70, 87.9, 87.9, 87.9, 63.1, 110.0, 4.5),
+  ('Bovans White', 71, 87.5, 87.5, 87.5, 63.2, 110.0, 4.5),
+  ('Bovans White', 72, 87.2, 87.2, 87.2, 63.2, 110.0, 4.6),
+  ('Bovans White', 73, 86.8, 86.8, 86.8, 63.2, 110.0, 4.7),
+  ('Bovans White', 74, 86.3, 86.3, 86.3, 63.2, 110.0, 4.8),
+  ('Bovans White', 75, 85.9, 85.9, 85.9, 63.2, 110.0, 4.9),
+  ('Bovans White', 76, 85.6, 85.6, 85.6, 63.2, 110.0, 5.0),
+  ('Bovans White', 77, 85.2, 85.2, 85.2, 63.2, 110.0, 5.0),
+  ('Bovans White', 78, 84.8, 84.8, 84.8, 63.2, 110.0, 5.1),
+  ('Bovans White', 79, 84.4, 84.4, 84.4, 63.2, 110.0, 5.2),
+  ('Bovans White', 80, 84.0, 84.0, 84.0, 63.2, 110.0, 5.3),
+  ('Bovans White', 81, 83.6, 83.6, 83.6, 63.3, 110.0, 5.4),
+  ('Bovans White', 82, 83.2, 83.2, 83.2, 63.3, 110.0, 5.5),
+  ('Bovans White', 83, 82.9, 82.9, 82.9, 63.3, 110.0, 5.5),
+  ('Bovans White', 84, 82.5, 82.5, 82.5, 63.3, 110.0, 5.6),
+  ('Bovans White', 85, 82.1, 82.1, 82.1, 63.3, 110.0, 5.7),
+  ('Bovans White', 86, 81.7, 81.7, 81.7, 63.3, 110.0, 5.8),
+  ('Bovans White', 87, 81.3, 81.3, 81.3, 63.3, 110.0, 5.9),
+  ('Bovans White', 88, 80.9, 80.9, 80.9, 63.3, 110.0, 6.0),
+  ('Bovans White', 89, 80.6, 80.6, 80.6, 63.3, 110.0, 6.0),
+  ('Bovans White', 90, 80.2, 80.2, 80.2, 63.3, 110.0, 6.1),
+  ('Bovans White', 91, 79.8, 79.8, 79.8, 63.4, 110.0, 6.2),
+  ('Bovans White', 92, 79.4, 79.4, 79.4, 63.4, 110.0, 6.3),
+  ('Bovans White', 93, 79.1, 79.1, 79.1, 63.4, 110.0, 6.4),
+  ('Bovans White', 94, 78.7, 78.7, 78.7, 63.4, 110.0, 6.5),
+  ('Bovans White', 95, 78.3, 78.3, 78.3, 63.4, 110.0, 6.6),
+  ('Bovans White', 96, 78.0, 78.0, 78.0, 63.4, 110.0, 6.6),
+  ('Bovans White', 97, 77.7, 77.7, 77.7, 63.4, 110.0, 6.7),
+  ('Bovans White', 98, 77.3, 77.3, 77.3, 63.4, 110.0, 6.8),
+  ('Bovans White', 99, 77.0, 77.0, 77.0, 63.4, 110.0, 6.9),
+  ('Bovans White', 100, 76.7, 76.7, 76.7, 63.4, 110.0, 7.0),
+  ('Hy-Line W-80', 18, 0.1, 0.2, 0.15, 42.8, 77.2, 0.04),
+  ('Hy-Line W-80', 19, 6.5, 6.7, 6.6, 45.35, 80.7, 0.2),
+  ('Hy-Line W-80', 20, 42.5, 44.2, 43.35, 47.9, 84.5, 0.33),
+  ('Hy-Line W-80', 21, 72.3, 75.3, 73.8, 49.65, 88.2, 0.46),
+  ('Hy-Line W-80', 22, 81.8, 85.2, 83.5, 51.4, 91.2, 0.6),
+  ('Hy-Line W-80', 23, 86.9, 90.5, 88.7, 52.85, 93.6, 0.73),
+  ('Hy-Line W-80', 24, 89.8, 93.5, 91.65, 54.3, 95.7, 0.86),
+  ('Hy-Line W-80', 25, 91.4, 95.1, 93.25, 55.5, 97.4, 0.99),
+  ('Hy-Line W-80', 26, 92.5, 96.3, 94.4, 56.7, 99.0, 1.12),
+  ('Hy-Line W-80', 27, 93.4, 97.2, 95.3, 57.6, 100.2, 1.25),
+  ('Hy-Line W-80', 28, 93.9, 97.7, 95.8, 58.5, 101.3, 1.38),
+  ('Hy-Line W-80', 29, 94.0, 97.8, 95.9, 59.15, 102.2, 1.51),
+  ('Hy-Line W-80', 30, 94.3, 98.1, 96.2, 59.8, 103.0, 1.64),
+  ('Hy-Line W-80', 31, 94.4, 98.2, 96.3, 60.25, 103.9, 1.77),
+  ('Hy-Line W-80', 32, 94.3, 98.1, 96.2, 60.7, 104.9, 1.9),
+  ('Hy-Line W-80', 33, 94.2, 98.0, 96.1, 61.05, 105.6, 2.02),
+  ('Hy-Line W-80', 34, 94.1, 97.9, 96.0, 61.4, 106.3, 2.15),
+  ('Hy-Line W-80', 35, 94.0, 97.8, 95.9, 61.7, 107.1, 2.27),
+  ('Hy-Line W-80', 36, 93.8, 97.6, 95.7, 62.0, 107.6, 2.4),
+  ('Hy-Line W-80', 37, 93.6, 97.4, 95.5, 62.2, 107.9, 2.52),
+  ('Hy-Line W-80', 38, 93.4, 97.2, 95.3, 62.4, 108.3, 2.64),
+  ('Hy-Line W-80', 39, 93.2, 97.0, 95.1, 62.55, 108.6, 2.76),
+  ('Hy-Line W-80', 40, 93.1, 96.9, 95.0, 62.7, 108.8, 2.87),
+  ('Hy-Line W-80', 41, 92.9, 96.7, 94.8, 62.85, 108.8, 2.99),
+  ('Hy-Line W-80', 42, 92.7, 96.5, 94.6, 63.0, 108.9, 3.11),
+  ('Hy-Line W-80', 43, 92.6, 96.3, 94.45, 63.1, 108.9, 3.22),
+  ('Hy-Line W-80', 44, 92.4, 96.2, 94.3, 63.2, 108.9, 3.33),
+  ('Hy-Line W-80', 45, 92.2, 96.0, 94.1, 63.3, 108.9, 3.44),
+  ('Hy-Line W-80', 46, 92.0, 95.8, 93.9, 63.4, 108.9, 3.57),
+  ('Hy-Line W-80', 47, 91.9, 95.7, 93.8, 63.45, 108.9, 3.68),
+  ('Hy-Line W-80', 48, 91.7, 95.5, 93.6, 63.5, 108.9, 3.78),
+  ('Hy-Line W-80', 49, 91.6, 95.3, 93.45, 63.6, 108.9, 3.88),
+  ('Hy-Line W-80', 50, 91.4, 95.1, 93.25, 63.7, 108.9, 3.98),
+  ('Hy-Line W-80', 51, 91.2, 95.0, 93.1, 63.75, 108.9, 4.08),
+  ('Hy-Line W-80', 52, 91.1, 94.8, 92.95, 63.8, 108.9, 4.17),
+  ('Hy-Line W-80', 53, 90.9, 94.6, 92.75, 63.85, 108.9, 4.27),
+  ('Hy-Line W-80', 54, 90.7, 94.4, 92.55, 63.9, 108.9, 4.36),
+  ('Hy-Line W-80', 55, 90.6, 94.3, 92.45, 63.95, 108.9, 4.46),
+  ('Hy-Line W-80', 56, 90.4, 94.1, 92.25, 64.0, 108.9, 4.55),
+  ('Hy-Line W-80', 57, 90.2, 93.9, 92.05, 64.05, 108.9, 4.64),
+  ('Hy-Line W-80', 58, 90.1, 93.8, 91.95, 64.1, 108.9, 4.74),
+  ('Hy-Line W-80', 59, 89.9, 93.6, 91.75, 64.15, 108.9, 4.83),
+  ('Hy-Line W-80', 60, 89.7, 93.4, 91.55, 64.2, 108.9, 4.92),
+  ('Hy-Line W-80', 61, 89.6, 93.2, 91.4, 64.2, 108.9, 5.02),
+  ('Hy-Line W-80', 62, 89.4, 93.1, 91.25, 64.2, 108.9, 5.11),
+  ('Hy-Line W-80', 63, 89.2, 92.9, 91.05, 64.25, 108.9, 5.21),
+  ('Hy-Line W-80', 64, 89.1, 92.7, 90.9, 64.3, 108.9, 5.31),
+  ('Hy-Line W-80', 65, 88.9, 92.5, 90.7, 64.35, 108.9, 5.4),
+  ('Hy-Line W-80', 66, 88.7, 92.4, 90.55, 64.4, 108.9, 5.5),
+  ('Hy-Line W-80', 67, 88.6, 92.2, 90.4, 64.4, 108.9, 5.6),
+  ('Hy-Line W-80', 68, 88.4, 92.0, 90.2, 64.4, 108.9, 5.71),
+  ('Hy-Line W-80', 69, 88.3, 91.9, 90.1, 64.45, 108.9, 5.81),
+  ('Hy-Line W-80', 70, 88.1, 91.7, 89.9, 64.5, 108.9, 5.92),
+  ('Hy-Line W-80', 71, 87.9, 91.5, 89.7, 64.5, 108.9, 6.03),
+  ('Hy-Line W-80', 72, 87.7, 91.3, 89.5, 64.5, 108.9, 6.14),
+  ('Hy-Line W-80', 73, 87.5, 91.1, 89.3, 64.55, 108.9, 6.28),
+  ('Hy-Line W-80', 74, 87.2, 90.8, 89.0, 64.6, 108.9, 6.4),
+  ('Hy-Line W-80', 75, 86.9, 90.5, 88.7, 64.6, 108.9, 6.52),
+  ('Hy-Line W-80', 76, 86.6, 90.1, 88.35, 64.6, 108.9, 6.64),
+  ('Hy-Line W-80', 77, 86.2, 89.8, 88.0, 64.65, 108.9, 6.77),
+  ('Hy-Line W-80', 78, 85.9, 89.4, 87.65, 64.7, 108.9, 6.9),
+  ('Hy-Line W-80', 79, 85.6, 89.0, 87.3, 64.7, 108.9, 7.02),
+  ('Hy-Line W-80', 80, 85.2, 88.7, 86.95, 64.7, 108.9, 7.15),
+  ('Hy-Line W-80', 81, 84.9, 88.3, 86.6, 64.75, 108.9, 7.29),
+  ('Hy-Line W-80', 82, 84.5, 88.0, 86.25, 64.8, 108.9, 7.42),
+  ('Hy-Line W-80', 83, 84.2, 87.6, 85.9, 64.8, 108.9, 7.56),
+  ('Hy-Line W-80', 84, 83.9, 87.3, 85.6, 64.8, 108.9, 7.69),
+  ('Hy-Line W-80', 85, 83.5, 86.9, 85.2, 64.8, 108.9, 7.83),
+  ('Hy-Line W-80', 86, 83.2, 86.6, 84.9, 64.8, 108.9, 7.97),
+  ('Hy-Line W-80', 87, 82.8, 86.2, 84.5, 64.85, 108.9, 8.11),
+  ('Hy-Line W-80', 88, 82.5, 85.9, 84.2, 64.9, 108.9, 8.25),
+  ('Hy-Line W-80', 89, 82.2, 85.5, 83.85, 64.9, 108.9, 8.4),
+  ('Hy-Line W-80', 90, 81.8, 85.2, 83.5, 64.9, 108.9, 8.54),
+  ('Hy-Line W-80', 91, 81.5, 84.8, 83.15, 64.9, 108.9, 8.68),
+  ('Hy-Line W-80', 92, 81.2, 84.5, 82.85, 64.9, 108.9, 8.83),
+  ('Hy-Line W-80', 93, 80.8, 84.1, 82.45, 64.9, 108.9, 8.97),
+  ('Hy-Line W-80', 94, 80.5, 83.8, 82.15, 64.9, 108.9, 9.12),
+  ('Hy-Line W-80', 95, 80.1, 83.4, 81.75, 64.9, 108.9, 9.26),
+  ('Hy-Line W-80', 96, 79.8, 83.1, 81.45, 64.9, 108.9, 9.41),
+  ('Hy-Line W-80', 97, 79.5, 82.7, 81.1, 64.9, 108.9, 9.56),
+  ('Hy-Line W-80', 98, 79.1, 82.4, 80.75, 64.9, 108.9, 9.7),
+  ('Hy-Line W-80', 99, 78.8, 82.0, 80.4, 64.9, 108.9, 9.85),
+  ('Hy-Line W-80', 100, 78.4, 81.6, 80.0, 64.9, 108.9, 9.99)
+)
+insert into curvas_estandar_aves (linea, semana, postura_min, postura_max, postura_pct, peso_huevo_g, consumo_g, mortalidad_acum_pct)
+select * from datos
+on conflict (linea, semana) do update set postura_min = excluded.postura_min, postura_max = excluded.postura_max,
+  postura_pct = excluded.postura_pct, peso_huevo_g = excluded.peso_huevo_g, consumo_g = excluded.consumo_g,
+  mortalidad_acum_pct = excluded.mortalidad_acum_pct;

@@ -96,3 +96,15 @@ select parvada, kg_huevo, depreciacion, perdida_mortalidad, valor_ave, aves from
 
 -- Lo que entró a La Red muestra los gastos directos
 select rubro, concepto, importe, origen from entradas_granja(gr('La Red'), '2026-06-01', '2026-12-31') where origen = 'gasto' order by fecha;
+
+-- Curvas estándar (0033): la parvada trasladada toma de la curva Bovans los kg de huevo que pondrá hasta la semana 100
+select codigo, curva, kg_huevo_ave, depreciacion_kg, semana_desecho from v_parvadas where codigo = 'RMR 2027-1';
+select kg_esperados_curva((select lote_id from v_parvadas where codigo = 'RMR 2027-1'), '2026-10-01', 100, 100) as kg_estandar_100,
+       kg_esperados_curva((select lote_id from v_parvadas where codigo = 'RMR 2027-1'), '2026-10-01', 80, 100) as kg_estandar_80;
+-- Durazno (historia): real contra estándar por semana y desempeño
+select parvada, semana, postura_real, postura_estandar, pct_estandar from v_aves_semana_parvada where parvada = 'DURAZNO BOVANS' order by semana desc limit 3;
+select codigo, desempeno_pct from v_parvadas where codigo in ('DURAZNO BOVANS', 'PARAÍSO BOVANS', 'PRINCESITA HY-LINE') order by 1;
+-- Valor por ave al 30 sep: kg vacío = se calcula con la curva × desempeño
+select guardar_parvada((select lote_id from v_parvadas where codigo = 'PARAÍSO BOVANS'),
+  jsonb_build_object('codigo', 'PARAÍSO BOVANS', 'linea_genetica', 'Bovans', 'fecha_nacimiento', '2025-12-02', 'costo_ave_inicio', 84.42, 'fecha_valor', '2026-09-30', 'kg_huevo_ave', ''));
+select codigo, costo_ave_inicio, kg_huevo_ave, depreciacion_kg from v_parvadas where codigo = 'PARAÍSO BOVANS';

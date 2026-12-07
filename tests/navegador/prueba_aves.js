@@ -24,6 +24,8 @@ const FALSAS = { '/app/api.js': 'api_falsa_aves.js', '/app/api_falsa_granjas.js'
     const caja = await pg.$('#g-postura svg'); await caja.scrollIntoViewIfNeeded(); const bb = await caja.boundingBox();
     await pg.mouse.move(bb.x + bb.width * 0.7, bb.y + bb.height / 2, { steps: 3 });
     console.log(nombre, 'cuadro al pasar:', (await pg.textContent('#g-postura .grafica-cuadro')).replace(/\s+/g, ' ').trim());
+    await pg.waitForSelector('#curvas-aves svg');
+    console.log(nombre, 'curvas:', await pg.$$eval('#curvas-aves .curvas-parvadas > div', (l) => l.map((x) => x.querySelector('.nota').textContent.replace(/\s+/g, ' ').trim()).join(' | ')));
     await anchoMax('resumen');
     await pg.screenshot({ path: `${OUT}/${nombre}-aves-resumen.png`, fullPage: true });
 
@@ -76,6 +78,12 @@ const FALSAS = { '/app/api.js': 'api_falsa_aves.js', '/app/api_falsa_granjas.js'
     console.log(nombre, 'parvadas:', await pg.$$eval('.parvada h3', (l) => l.map((x) => x.textContent).join(', ')));
     await pg.click('.parvada[data-lote="4"] [data-costo]'); await pg.waitForSelector('.parvada[data-lote="4"] table');
     console.log(nombre, 'costo pollita:', (await pg.textContent('.parvada[data-lote="4"] .fila-grupo')).replace(/\s+/g, ' ').trim());
+    await pg.click('.parvada[data-lote="2"] [data-editar]'); await pg.waitForSelector('[data-sugerencia] [data-usar]');
+    console.log(nombre, 'sugerencia curva:', (await pg.textContent('[data-sugerencia]')).replace(/\s+/g, ' ').trim());
+    await pg.fill('.parvada[data-lote="2"] [name=costo_ave_inicio]', '84.42'); await pg.click('[data-sugerencia] [data-usar]');
+    await pg.click('.parvada[data-lote="2"] form button[type=submit]'); await pg.waitForFunction(() => window.__parvadaEditada);
+    console.log(nombre, 'parvada editada:', JSON.stringify(await pg.evaluate(() => window.__parvadaEditada.p)));
+    await pg.waitForSelector('.parvada[data-lote="4"] [data-trasladar]');
     await pg.click('.parvada[data-lote="4"] [data-trasladar]'); await pg.selectOption('#form-traslado [name=destino]', '7');
     await pg.fill('#form-traslado [data-caseta] >> nth=0', '9800'); await pg.fill('#form-traslado [data-caseta] >> nth=1', '9700');
     await pg.click('#form-traslado button[type=submit]'); await pg.waitForFunction(() => window.__traslado);
