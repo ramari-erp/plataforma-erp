@@ -63,7 +63,7 @@ const GRUPOS = [
 ];
 const grupoDe = (x) => (!x.carga_costo ? 'almacen' : ['alimento', 'medicamento', 'vacuna'].includes(x.rubro) ? x.rubro : 'insumos');
 const RUBROS = ['alimento', 'medicamento', 'vacuna', 'material veterinario', 'detergentes y desinfectantes', 'mantenimiento',
-  'útiles y herramientas', 'uniformes', 'papelería', 'empaque', 'otros'];
+  'útiles y herramientas', 'uniformes', 'papelería', 'empaque', 'luz', 'agua', 'gas', 'combustible', 'personal', 'fletes', 'laboratorio', 'renta', 'otros'];
 const nombreArea = (a) => (a ? AREAS[a] || a : 'General');
 const n2 = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 2 });
 

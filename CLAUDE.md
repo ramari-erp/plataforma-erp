@@ -81,6 +81,20 @@ Todo en español: tablas, columnas, interfaz y mensajes.
   compras directas a su almacén (`carga_costo = false` hasta que se usan). `rubro_costo(categoria)` = renglones del
   formato de costos (alimento, medicamento, vacuna, material veterinario, detergentes y desinfectantes, mantenimiento,
   útiles y herramientas, uniformes, papelería, empaque, otros).
+- Aves (0032; pantallas aves*.js + graficas.js; permiso 'aves', granjas por `perfil_granjas`): `aves_diario` = un renglón por día y
+  caseta (o `caseta_id` null = granja completa, como la historia del Excel; no se mezclan el mismo día): mortalidad y huevo por calidad
+  (línea, sucio, semisucio, jumbo, roto, blando) en PIEZAS (caja = 360; la pantalla captura en piezas o cajas), peso g → `kg_huevo`.
+  Aves vivas NO se capturan: `aves_movimientos` (inicial, compra, traslado, reparto, venta ligada a `venta_id` de productos
+  `es_ave`, ajuste con motivo) − mortalidad; `v_aves_saldos`, `v_aves_inventario`, `v_aves_granja_dia` (postura = huevos ÷ aves al
+  cierre). `repartir_aves_casetas()` pasa una granja de completa a casetas. Parvadas = `lotes` tipo 'parvada' + `parvadas`
+  (línea, nacimiento, etapa); lote de cada renglón por `lote_aves()` (caseta_lotes o la única parvada de la granja).
+  Crianza (La Red): `costo_crianza()` suma compra de pollita, alimento (órdenes granja+área aves), almacén y gastos (reparto por
+  pollitas si hay varias parvadas); `trasladar_parvada()` vacía la crianza, fija `costo_ave_inicio` = costo ÷ aves que llegan.
+  Postura: `depreciacion_parvada()` baja el valor por ave (costo − desecho) ÷ `kg_huevo_ave` por cada kg de huevo por ave, hasta el
+  desecho; pérdida por mortalidad = muertas × valor; `depreciacion_aves(desde, hasta)` por granja (va al costo del kg de huevo).
+  Consumos: `registrar_consumo_aves()` = salida del almacén de la granja (general o aves) con recibe 'Consumo de granja';
+  gastos directos en `gastos_granja` (rubros fijos; también salen en "Lo que entró"). Alimento del resumen = `alimento_aves()`
+  (viajes de planta) hasta que existan las tolvas. Historia: `scripts/generar_aves_historia.py` → `supabase/datos/0004_aves_historia.sql`.
 - Almacenes de planta (`grupos_almacen`): Sorgo (zona roja 4,800 t + 10 t tolvas) y Maíz (zona amarilla 1,350 t + 10 t) separados (0023).
 - Materias primas nuevas: `crear_materia_prima()` (capturista de planta) las deja `revisada = false`; el
   administrador las revisa en Planta → Materias primas. Duplicados por `nombre_normalizado()` (sin acentos).

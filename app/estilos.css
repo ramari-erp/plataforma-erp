@@ -247,3 +247,41 @@ td.notas-celda { white-space: normal; min-width: 200px; color: var(--texto-suave
 .miniatura img { width: 96px; height: 96px; object-fit: cover; border-radius: 8px; border: 1px solid var(--borde, #ddd); }
 .miniatura a { display: grid; place-items: center; min-width: 96px; min-height: 40px; }
 .foto-pesada { width: 180px; max-width: 100%; border-radius: 8px; border: 1px solid var(--borde, #ddd); }
+
+/* ---------- Aves y gráficas ---------- */
+:root { --serie-1: #257de0; --serie-2: #f47230; --serie-3: #00b894; --serie-4: #f2a600; }
+@media (prefers-color-scheme: dark) { :root { --serie-1: #338ced; --serie-2: #e76624; --serie-3: #00a888; --serie-4: #d28e05; } }
+.tarjetas-granja { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin: 16px 0; }
+.tarjeta-granja { border-top: 4px solid var(--color, var(--acento)); }
+.tarjeta-granja h3, .parvada h3 { margin: 0 0 4px; }
+.tarjeta-granja .cifra { font-size: 1.6rem; font-weight: 700; margin: 0; font-variant-numeric: tabular-nums; }
+.tarjeta-granja .cifra small { font-size: .8rem; font-weight: 400; color: var(--texto-suave); }
+.datos-granja { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin: 10px 0 0; }
+.datos-granja dt { font-size: .78rem; color: var(--texto-suave); }
+.datos-granja dd { margin: 0; font-variant-numeric: tabular-nums; }
+.datos-granja dd small { display: block; color: var(--texto-suave); font-size: .78rem; }
+.graficas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 12px; }
+.graficas h3 { margin: 0 0 6px; font-size: 1rem; }
+.grafica-zona { position: relative; }
+.grafica-zona svg { width: 100%; height: auto; display: block; touch-action: pan-y; }
+.grafica-zona .eje { font-size: 12px; fill: var(--texto-suave); font-variant-numeric: tabular-nums; }
+.grafica-zona .rejilla-graf { stroke: var(--borde); stroke-width: 1; }
+.grafica-zona .guia { stroke: var(--texto-suave); stroke-width: 1; stroke-dasharray: 3 3; }
+.grafica-zona .punto { stroke: var(--superficie); stroke-width: 2; }
+.grafica-leyenda { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .85rem; margin-bottom: 4px; }
+.grafica-leyenda i, .grafica-cuadro i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.grafica-cuadro { position: absolute; top: 0; pointer-events: none; background: var(--superficie); border: 1px solid var(--borde); border-radius: 8px;
+  padding: 6px 10px; font-size: .82rem; box-shadow: 0 2px 8px rgba(0, 0, 0, .12); display: flex; flex-direction: column; gap: 2px; white-space: nowrap; z-index: 2; }
+.grafica-cuadro[hidden] { display: none; }
+.unidades-dia { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 12px; margin: 8px 0 16px; }
+.unidad-dia { margin: 0; min-width: 0; }
+.unidad-dia legend { padding: 0 4px; }
+.unidad-dia legend small { color: var(--texto-suave); }
+.campos-dia { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.campos-dia input { width: 100%; }
+.campos-dia .campo-notas { grid-column: 1 / -1; }
+.resumen-unidad { margin: 8px 0 0; }
+.tabla-mes-aves td, .tabla-mes-aves th { white-space: nowrap; }
+.parvada header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.parvada .acciones { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.encabezado-seccion { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }

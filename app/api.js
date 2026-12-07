@@ -403,6 +403,48 @@ export const api = {
     return data.signedUrl;
   },
 
+  // Aves
+  async avesGranjaDia(desde, hasta) {
+    return ok(await sb.from('v_aves_granja_dia').select('*').gte('fecha', desde).lte('fecha', hasta).order('fecha'));
+  },
+  async avesDiario({ granja, desde, hasta }) {
+    let q = sb.from('v_aves_diario').select('*').gte('fecha', desde).lte('fecha', hasta);
+    if (granja) q = q.eq('granja_id', granja);
+    return ok(await q.order('fecha').order('caseta'));
+  },
+  async avesInventario() { return ok(await sb.from('v_aves_inventario').select('*').order('granja').order('caseta')); },
+  async alimentoAves(desde, hasta) { return ok(await sb.rpc('alimento_aves', { p_desde: desde, p_hasta: hasta })); },
+  async guardarAvesDia(granja, fecha, renglones) {
+    return ok(await sb.rpc('guardar_aves_dia', { p_granja: granja, p_fecha: fecha, p_renglones: renglones }));
+  },
+  async avesMovimientos({ granja, desde }) {
+    let q = sb.from('v_aves_movimientos').select('*').gte('fecha', desde);
+    if (granja) q = q.eq('granja_id', granja);
+    return ok(await q.order('fecha', { ascending: false }).order('id', { ascending: false }));
+  },
+  async registrarMovimientoAves(m) { return ok(await sb.rpc('registrar_movimiento_aves', { p: m })); },
+  async eliminarMovimientoAves(id) { return ok(await sb.rpc('eliminar_movimiento_aves', { p_id: id })); },
+  async ventasAves(desde) { return ok(await sb.rpc('ventas_aves', { p_desde: desde })); },
+  async repartirAvesCasetas(granja, fecha, casetas) {
+    return ok(await sb.rpc('repartir_aves_casetas', { p_granja: granja, p_fecha: fecha, p_casetas: casetas }));
+  },
+  async parvadas() { return ok(await sb.from('v_parvadas').select('*').order('etapa').order('codigo')); },
+  async crearParvada(p) { return ok(await sb.rpc('crear_parvada', { p })); },
+  async guardarParvada(lote, p) { return ok(await sb.rpc('guardar_parvada', { p_lote: lote, p })); },
+  async costoCrianza(lote) { return ok(await sb.rpc('costo_crianza', { p_lote: lote })); },
+  async trasladarParvada(lote, fecha, destino, casetas, costoAve) {
+    return ok(await sb.rpc('trasladar_parvada', { p_lote: lote, p_fecha: fecha, p_destino: destino, p_casetas: casetas, p_costo_ave: costoAve ?? null }));
+  },
+  async depreciacionAves(desde, hasta) { return ok(await sb.rpc('depreciacion_aves', { p_desde: desde, p_hasta: hasta })); },
+  async existenciasAves(granja) { return ok(await sb.rpc('existencias_aves', { p_granja: granja })); },
+  async consumosAves(granja, desde, hasta) { return ok(await sb.rpc('consumos_aves', { p_granja: granja, p_desde: desde, p_hasta: hasta })); },
+  async registrarConsumoAves(granja, almacen, fecha, renglones, notas) {
+    return ok(await sb.rpc('registrar_consumo_aves', { p_granja: granja, p_almacen: almacen, p_fecha: fecha, p_renglones: renglones, p_notas: notas || null }));
+  },
+  async eliminarConsumoAves(id) { return ok(await sb.rpc('eliminar_consumo_aves', { p_salida: id })); },
+  async guardarGastoGranja(g, id) { return ok(await sb.rpc('guardar_gasto_granja', { p: g, p_id: id ?? null })); },
+  async eliminarGastoGranja(id) { return ok(await sb.rpc('eliminar_gasto_granja', { p_id: id })); },
+
   // Actualización en vivo: llama a `cb` cuando cambia la tabla. Devuelve la función para dejar de escuchar.
   enVivo(tabla, cb) {
     const canal = sb.channel(`vivo-${tabla}-${Date.now()}-${Math.random().toString(36).slice(2)}`)

@@ -69,9 +69,13 @@
     pesada en ventas de huevo, cerdo, ganado y borregos). Repetible.
 37. Repite con `supabase/migrations/0031_actualizar_inventario_alm.sql` (Almacén → Existencias → "Actualizar inventario":
     conteo completo que corrige el inventario de arranque). Repetible.
-38. Revisa en **Table Editor** que existan las tablas `granjas`, `materias_primas`, `formulas`.
+38. Repite con `supabase/migrations/0032_aves.sql` (Aves: registro diario por caseta, inventario de aves, parvadas con costo
+    de la pollita y depreciación por kg de huevo, consumos y gastos de la granja; permiso "Aves").
+39. Repite con `supabase/datos/0004_aves_historia.sql` (historia del 30 sep al 30 nov de Paraíso, Princesita y Durazno desde los
+    Excel de datos productivos, y sus parvadas actuales). Repetible.
+40. Revisa en **Table Editor** que existan las tablas `granjas`, `materias_primas`, `formulas`.
 
-Siempre en ese orden: 0001 → 0002 → seed → 0003 → 0004 → 0005 → 0006 → 0007 → 0008 → 0009 → 0010 → 0011 → 0012 → datos/0001 → 0013 → 0014 → datos/0002 → 0015 → 0016 → 0017 → 0018 → 0019 → 0020 → 0021 → 0022 → 0023 → 0024 → 0025 → 0026 → 0027 → 0028 → datos/0003 → 0029 → 0030 → 0031.
+Siempre en ese orden: 0001 → 0002 → seed → 0003 → 0004 → 0005 → 0006 → 0007 → 0008 → 0009 → 0010 → 0011 → 0012 → datos/0001 → 0013 → 0014 → datos/0002 → 0015 → 0016 → 0017 → 0018 → 0019 → 0020 → 0021 → 0022 → 0023 → 0024 → 0025 → 0026 → 0027 → 0028 → datos/0003 → 0029 → 0030 → 0031 → 0032 → datos/0004.
 Si un archivo marca "already exists", ese archivo ya se había ejecutado: pasa al siguiente. Si una ejecución marca error, no sigas con la siguiente: copia el mensaje y compártelo.
 
 ## Qué queda cargado
