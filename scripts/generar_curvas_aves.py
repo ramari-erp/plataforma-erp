@@ -63,6 +63,34 @@ def w80(pdf):
     return out
 
 
+def pesos_bovans(pdf):
+    """Peso corporal: crianza semanas 1–18 (mín–máx, tabla de cría) y postura 19–100 (tablas por ave alojada)."""
+    out = {}
+    for linea in texto(pdf, (6, 6)).splitlines():
+        p = linea.split()
+        if len(p) == 8 and re.fullmatch(r'\d{1,2}', p[0]) and re.fullmatch(r'\d+-\d+', p[1]):
+            n = [float(x.replace(',', '')) for x in p[2:]]
+            out[int(p[0])] = (n[4], n[5], (n[4] + n[5]) / 2, (n[0] + n[1]) / 2)    # peso mín, máx, medio, consumo medio
+    for pags in [(9, 9), (11, 11)]:
+        for f in filas(texto(pdf, pags)):
+            if len(f) == 7 and int(f[0]) > 18:
+                out[int(f[0])] = (None, None, f[6], None)
+    return out
+
+
+def pesos_w80(pdf):
+    out = {}
+    for linea in texto(pdf, (4, 4)).splitlines():     # edad, mort, peso bajo, alto, consumo bajo, alto, agua…, uniformidad
+        p = [x for x in linea.split() if re.fullmatch(r'[\d.,]+', x)]
+        if len(p) >= 10 and re.fullmatch(r'\d{1,2}', p[0]) and 1 <= int(p[0]) <= 17:
+            f = [float(x.replace(',', '')) for x in p]
+            out[int(f[0])] = (f[2], f[3], (f[2] + f[3]) / 2, (f[4] + f[5]) / 2, f[1])
+    for f in filas(texto(pdf, (5, 6))):
+        if len(f) >= 17:
+            out[int(f[0])] = (f[8], f[9], (f[8] + f[9]) / 2, None, None)
+    return out
+
+
 def main():
     curvas = {'Bovans White': bovans(sys.argv[1]), 'Hy-Line W-80': w80(sys.argv[2])}
     vals = [f"('{l}', {s}, {a}, {b}, {m}, {p}, {c}, {mo})" for l, d in curvas.items() for s, a, b, m, p, c, mo in d]
@@ -75,6 +103,22 @@ def main():
            '  mortalidad_acum_pct = excluded.mortalidad_acum_pct;\n')
     destino = Path(__file__).resolve().parent.parent / 'supabase/datos/0005_curvas_estandar_aves.sql'
     destino.write_text(sql, encoding='utf-8')
+    # Peso corporal (y las semanas 1–17 de crianza): en datos/0007, que corre después de la migración 0034
+    vals = []
+    for s_, (mn, mx, md, cons) in sorted(pesos_bovans(sys.argv[1]).items()):
+        vals.append(f"('Bovans White', {s_}, {mn or 'null'}, {mx or 'null'}, {round(md, 1)}, {cons if cons else 'null'}, null)")
+    for s_, (mn, mx, md, cons, mort) in sorted(pesos_w80(sys.argv[2]).items()):
+        vals.append(f"('Hy-Line W-80', {s_}, {mn}, {mx}, {round(md, 1)}, {cons if cons else 'null'}, {mort if mort is not None else 'null'})")
+    sql = ('-- Generado por scripts/generar_curvas_aves.py: peso corporal de las curvas y semanas de crianza. Repetible.\n'
+           'with datos (linea, semana, peso_ave_min, peso_ave_max, peso_ave_g, consumo_g, mortalidad_acum_pct) as (values\n  '
+           + ',\n  '.join(vals) + '\n)\n'
+           'insert into curvas_estandar_aves (linea, semana, postura_pct, peso_ave_min, peso_ave_max, peso_ave_g, consumo_g, mortalidad_acum_pct)\n'
+           'select d.linea, d.semana, 0, d.peso_ave_min, d.peso_ave_max, d.peso_ave_g, d.consumo_g, d.mortalidad_acum_pct from datos d\n'
+           'on conflict (linea, semana) do update set peso_ave_min = excluded.peso_ave_min, peso_ave_max = excluded.peso_ave_max,\n'
+           '  peso_ave_g = excluded.peso_ave_g, consumo_g = coalesce(excluded.consumo_g, curvas_estandar_aves.consumo_g),\n'
+           '  mortalidad_acum_pct = coalesce(excluded.mortalidad_acum_pct, curvas_estandar_aves.mortalidad_acum_pct);\n')
+    (destino.parent / '0007_pesos_estandar_aves.sql').write_text(sql, encoding='utf-8')
+    print('pesos:', len(vals), 'renglones')
     for l, d in curvas.items():
         kg = sum(p / 100 * g * 7 / 1000 for _, _, _, p, g, _, _ in d)
         print(l, len(d), 'semanas; sem 52:', [x for x in d if x[0] == 52][0], f'; kg huevo ave-día 18–100: {kg:.1f}')

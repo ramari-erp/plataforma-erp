@@ -24,6 +24,15 @@ const FALSAS = { '/app/api.js': 'api_falsa_aves.js', '/app/api_falsa_granjas.js'
     const caja = await pg.$('#g-postura svg'); await caja.scrollIntoViewIfNeeded(); const bb = await caja.boundingBox();
     await pg.mouse.move(bb.x + bb.width * 0.7, bb.y + bb.height / 2, { steps: 3 });
     console.log(nombre, 'cuadro al pasar:', (await pg.textContent('#g-postura .grafica-cuadro')).replace(/\s+/g, ' ').trim());
+    await pg.waitForSelector('#pasteles-calidad .pastel');
+    console.log(nombre, 'pasteles:', await pg.$$eval('#pasteles-calidad .pasteles > div', (l) => l.map((x) => x.querySelector('h4').textContent + ' ' + x.querySelector('.pastel-centro').textContent + ' ' + x.querySelector('.pastel-leyenda li b').textContent).join(' | ')));
+    const diaAntes = await pg.inputValue('#pasteles-calidad input');
+    await pg.fill('#pasteles-calidad input', await pg.evaluate(() => { const d = new Date(); d.setDate(d.getDate() - 20); return d.toISOString().slice(0, 10); }));
+    await pg.dispatchEvent('#pasteles-calidad input', 'change'); await pg.waitForFunction(() => document.querySelector('#pasteles-calidad [data-rango]').textContent.length > 0);
+    await pg.waitForSelector('#pasteles-calidad .pastel');
+    console.log(nombre, 'semana elegida:', diaAntes, '→', (await pg.textContent('#pasteles-calidad [data-rango]')).trim());
+    await pg.waitForSelector('#crianza-1 [data-g="tolvas"] svg');
+    console.log(nombre, 'crianza:', (await pg.textContent('#crianza-1 .kpis')).replace(/\s+/g, ' ').trim());
     await pg.waitForSelector('#curvas-aves svg');
     console.log(nombre, 'curvas:', await pg.$$eval('#curvas-aves .curvas-parvadas > div', (l) => l.map((x) => x.querySelector('.nota').textContent.replace(/\s+/g, ' ').trim()).join(' | ')));
     await anchoMax('resumen');
@@ -41,18 +50,42 @@ const FALSAS = { '/app/api.js': 'api_falsa_aves.js', '/app/api_falsa_granjas.js'
     await pg.selectOption('#filtros-registro [name=modo]', 'cajas');
     console.log(nombre, 'en cajas, línea =', await pg.inputValue('.unidad-dia[data-i="0"] [name=huevo_linea]'));
     await pg.selectOption('#filtros-registro [name=modo]', 'piezas');
+    console.log(nombre, 'bodega cargada línea:', await pg.inputValue('[data-bodega="huevo_linea"][data-parte="cajas"]'), 'cajas', await pg.inputValue('[data-bodega="huevo_linea"][data-parte="conos"]'), 'conos');
+    await pg.click('[data-bodega="huevo_roto"][data-parte="cajas"]'); await pg.keyboard.type('3');
+    await pg.click('[data-bodega="huevo_roto"][data-parte="conos"]'); await pg.keyboard.type('4');
     await pg.click('#form-dia button[type=submit]'); await pg.waitForSelector('#btn-confirmar-dia');
     console.log(nombre, 'pide revisar:', (await pg.textContent('#confirmar-dia')).replace(/\s+/g, ' ').trim().slice(0, 140));
     await pg.click('#btn-confirmar-dia'); await pg.waitForFunction(() => window.__dia);
     console.log(nombre, 'guardado:', JSON.stringify(await pg.evaluate(() => ({ g: window.__dia.granja, r: window.__dia.renglones[0] }))));
+    await pg.waitForFunction(() => window.__bodega);
+    console.log(nombre, 'bodega guardada:', JSON.stringify(await pg.evaluate(() => window.__bodega.conteos)));
     console.log(nombre, 'tabla del mes filas:', await pg.$$eval('.tabla-mes-aves tbody tr', (l) => l.length));
     await anchoMax('registro');
     await pg.screenshot({ path: `${OUT}/${nombre}-aves-registro.png`, fullPage: true });
+    // Crianza La Red: mortalidad, peso del ave y tolvas
+    await pg.selectOption('#filtros-registro [name=granja]', '1'); await pg.waitForSelector('#tolvas-dia');
+    await pg.click('.unidad-dia [name=mortalidad]'); await pg.keyboard.type('14');
+    await pg.click('.unidad-dia [name=peso_ave_g]'); await pg.keyboard.type('599');
+    await pg.click('[data-tolva="46"][data-parte="kg"]'); await pg.keyboard.type('15300');
+    await pg.click('[data-tolva="46"][data-parte="pct"]'); await pg.keyboard.type('42');
+    await pg.evaluate(() => { window.__dia = null; });
+    await pg.click('#form-dia button[type=submit]'); await pg.waitForFunction(() => window.__tolvas);
+    console.log(nombre, 'crianza guardada:', JSON.stringify(await pg.evaluate(() => [window.__dia?.renglones[0], window.__tolvas.lecturas])));
     // Durazno se captura completa: ofrece repartir
     await pg.selectOption('#filtros-registro [name=granja]', '2'); await pg.waitForSelector('#btn-repartir');
     await pg.click('#btn-repartir'); await pg.fill('#form-reparto [data-caseta]:nth-of-type(1) >> nth=0', '17000');
     await pg.click('#form-reparto button[type=submit]'); await pg.waitForFunction(() => window.__reparto);
     console.log(nombre, 'reparto:', JSON.stringify(await pg.evaluate(() => window.__reparto.casetas)));
+
+    // Bodega de huevo
+    await pg.goto('http://local/#/aves/bodega'); await pg.waitForSelector('#tabla-bodega');
+    await pg.selectOption('#filtros-bodega [name=granja]', '7'); await pg.waitForSelector('#tabla-bodega');
+    console.log(nombre, 'bodega kpis:', (await pg.textContent('#resultado-bodega .kpis')).replace(/\s+/g, ' ').trim());
+    console.log(nombre, 'bodega aviso:', (await pg.textContent('#resultado-bodega .caja-alerta')).trim());
+    await pg.click('[data-calidad="huevo_linea"]'); await pg.waitForSelector('[data-calidad="huevo_linea"].chip-activo');
+    console.log(nombre, 'bodega línea (3 días):', await pg.$$eval('#tabla-bodega tbody tr', (l) => l.slice(-3).map((r) => r.innerText.replace(/\s+/g, ' ')).join(' | ')));
+    await anchoMax('bodega');
+    await pg.screenshot({ path: `${OUT}/${nombre}-aves-bodega.png`, fullPage: true });
 
     // Consumos y gastos
     await pg.goto('http://local/#/aves/consumos'); await pg.waitForSelector('#form-consumo');

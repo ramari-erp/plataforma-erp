@@ -11,7 +11,7 @@ const ALTO = 220, M = { arriba: 12, derecha: 12, abajo: 26, izquierda: 48 };
 
 function escala(valores, { min0 = true } = {}) {
   const v = valores.filter((x) => x != null && Number.isFinite(x));
-  let lo = min0 ? 0 : Math.min(...v), hi = Math.max(...v, min0 ? 1 : -Infinity);
+  let lo = min0 ? Math.min(0, ...v) : Math.min(...v), hi = Math.max(...v, min0 ? 1 : -Infinity);
   if (!v.length) { lo = 0; hi = 1; }
   if (hi === lo) { hi = lo + 1; }
   const paso0 = (hi - lo) / 4, mag = 10 ** Math.floor(Math.log10(paso0));
@@ -93,4 +93,23 @@ export function graficaBarras(cont, { etiquetas, series, formato = String, forma
       }).join('')}
     </svg><div class="grafica-cuadro" hidden></div></div>`;
   conCuadro(cont, n, M.izquierda, ancho, (i) => `<b>${esc(etiquetas[i])}</b>${series.map((s) => `<span><i style="background:${s.color}"></i>${esc(s.nombre)}: ${esc(formato(s.valores[i] || 0))}</span>`).join('')}`);
+}
+
+// Pastel (dona): segmentos [{nombre, valor, color}]; la leyenda lleva el % y el valor de cada parte.
+export function graficaPastel(cont, { segmentos, formato = String, centro = '', titulo = '' }) {
+  const total = segmentos.reduce((s, x) => s + (Number(x.valor) || 0), 0);
+  if (!total) { cont.innerHTML = '<p class="vacio">Sin datos.</p>'; return; }
+  const R = 80, r = 50, C = 90;
+  let ang = -Math.PI / 2;
+  const punto = (a, rad) => `${(C + rad * Math.cos(a)).toFixed(2)},${(C + rad * Math.sin(a)).toFixed(2)}`;
+  const arcos = segmentos.filter((x) => x.valor > 0).map((x) => {
+    const frac = x.valor / total, a0 = ang, a1 = ang + frac * 2 * Math.PI; ang = a1;
+    if (frac >= 0.9999) return `<circle cx="${C}" cy="${C}" r="${(R + r) / 2}" fill="none" stroke="${x.color}" stroke-width="${R - r}"><title>${esc(x.nombre)}</title></circle>`;
+    const grande = a1 - a0 > Math.PI ? 1 : 0;
+    return `<path d="M${punto(a0, R)}A${R},${R} 0 ${grande} 1 ${punto(a1, R)}L${punto(a1, r)}A${r},${r} 0 ${grande} 0 ${punto(a0, r)}Z" fill="${x.color}" class="rebanada"><title>${esc(x.nombre)}: ${(100 * frac).toFixed(1)} %</title></path>`;
+  }).join('');
+  cont.innerHTML = `<div class="pastel"><svg viewBox="0 0 180 180" role="img" aria-label="${esc(titulo)}">${arcos}
+      <text x="${C}" y="${C + 5}" text-anchor="middle" class="pastel-centro">${esc(centro)}</text></svg>
+    <ul class="pastel-leyenda">${segmentos.map((x) => `<li><i style="background:${x.color}"></i><span>${esc(x.nombre)}</span>
+      <b>${(100 * (Number(x.valor) || 0) / total).toFixed(1)} %</b><small>${esc(formato(Number(x.valor) || 0))}</small></li>`).join('')}</ul></div>`;
 }

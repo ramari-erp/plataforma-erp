@@ -17,7 +17,7 @@ grant execute on function gr(text), cs(text, text), art(text) to authenticated;
 
 -- Venta de gallina de desecho de Paraíso: 500 aves (se captura en Ventas generales)
 insert into clientes (nombre) values ('RASTRO TEST');
-insert into ventas (especie, fecha, cliente_id, tipo_pago) values ('general', '2026-12-01', (select id from clientes where nombre = 'RASTRO TEST'), 'efectivo');
+insert into ventas (especie, fecha, cliente_id, tipo_pago) values ('general', '2026-12-07', (select id from clientes where nombre = 'RASTRO TEST'), 'efectivo');
 insert into venta_renglones (venta_id, granja_id, cantidad, kg, precio_kg, producto_id, precio_por)
 values ((select max(id) from ventas), gr('Paraíso'), 500, 900, 10, (select id from productos_venta where nombre ilike 'GALLINA%' limit 1), 'kg');
 
@@ -27,35 +27,35 @@ select min(id) as vacuna from articulos where categoria = 'vacuna' \gset
 
 -- El veterinario reparte Paraíso a sus 3 casetas (la historia estaba por granja completa)
 set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000041';
-select repartir_aves_casetas(gr('Paraíso'), '2026-12-01', jsonb_build_array(
+select repartir_aves_casetas(gr('Paraíso'), '2026-12-07', jsonb_build_array(
   jsonb_build_object('caseta_id', cs('Paraíso', 'Caseta 1'), 'aves', 13000),
   jsonb_build_object('caseta_id', cs('Paraíso', 'Caseta 2'), 'aves', 13100),
   jsonb_build_object('caseta_id', cs('Paraíso', 'Caseta 3'), 'aves', 13135))) as aves_repartidas;
 select caseta, aves, (select codigo from lotes where id = lote_id) as parvada from v_aves_inventario where granja = 'Paraíso' order by caseta nulls first;
 
 -- Registro del día por caseta: la caseta 3 baja su postura
-select guardar_aves_dia(gr('Paraíso'), '2026-12-01', jsonb_build_array(
+select guardar_aves_dia(gr('Paraíso'), '2026-12-07', jsonb_build_array(
   jsonb_build_object('caseta_id', cs('Paraíso', 'Caseta 1'), 'mortalidad', 5, 'huevo_linea', 9000, 'huevo_sucio', 300, 'huevo_roto', 100, 'peso_huevo_g', 61.5),
   jsonb_build_object('caseta_id', cs('Paraíso', 'Caseta 2'), 'mortalidad', 7, 'huevo_linea', 9100, 'huevo_sucio', 250, 'huevo_roto', 90, 'peso_huevo_g', 62),
   jsonb_build_object('caseta_id', cs('Paraíso', 'Caseta 3'), 'mortalidad', 9, 'huevo_linea', 7000, 'huevo_sucio', 200, 'huevo_roto', 80, 'peso_huevo_g', 61))) as renglones;
-select caseta, aves, huevos, cajas, kg_huevo, postura_pct, parvada from v_aves_diario where granja = 'Paraíso' and fecha = '2026-12-01' order by caseta;
-select granja, aves, mortalidad, huevos, kg_huevo, postura_pct, peso_huevo_g, casetas from v_aves_granja_dia where granja = 'Paraíso' and fecha = '2026-12-01';
+select caseta, aves, huevos, cajas, kg_huevo, postura_pct, parvada from v_aves_diario where granja = 'Paraíso' and fecha = '2026-12-07' order by caseta;
+select granja, aves, mortalidad, huevos, kg_huevo, postura_pct, peso_huevo_g, casetas from v_aves_granja_dia where granja = 'Paraíso' and fecha = '2026-12-07';
 
 -- Salida de 300 gallinas ligadas a la venta
-select registrar_movimiento_aves(jsonb_build_object('fecha', '2026-12-01', 'granja_id', gr('Paraíso'), 'caseta_id', cs('Paraíso', 'Caseta 1'),
+select registrar_movimiento_aves(jsonb_build_object('fecha', '2026-12-07', 'granja_id', gr('Paraíso'), 'caseta_id', cs('Paraíso', 'Caseta 1'),
   'tipo', 'venta', 'cantidad', 300, 'venta_id', :venta)) as venta_ligada;
 select cliente, granja, aves_vendidas, aves_ligadas from ventas_aves('2026-11-01');
 
 \set ON_ERROR_STOP 0
 -- 1) Ligar 300 más a una venta de 500: no
-select registrar_movimiento_aves(jsonb_build_object('fecha', '2026-12-01', 'granja_id', gr('Paraíso'), 'tipo', 'venta', 'cantidad', 300, 'venta_id', :venta));
+select registrar_movimiento_aves(jsonb_build_object('fecha', '2026-12-07', 'granja_id', gr('Paraíso'), 'tipo', 'venta', 'cantidad', 300, 'venta_id', :venta));
 -- 2) Mezclar granja completa con casetas el mismo día: no
-select guardar_aves_dia(gr('Paraíso'), '2026-12-01', '[{"mortalidad": 3}]');
+select guardar_aves_dia(gr('Paraíso'), '2026-12-07', '[{"mortalidad": 3}]');
 -- 3) Ajuste sin motivo: no
-select registrar_movimiento_aves(jsonb_build_object('fecha', '2026-12-01', 'granja_id', gr('Paraíso'), 'tipo', 'ajuste', 'cantidad', -4));
+select registrar_movimiento_aves(jsonb_build_object('fecha', '2026-12-07', 'granja_id', gr('Paraíso'), 'tipo', 'ajuste', 'cantidad', -4));
 -- 4) El encargado de Paraíso no captura Durazno
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000042';
-select guardar_aves_dia(gr('Durazno'), '2026-12-01', '[{"mortalidad": 3}]');
+select guardar_aves_dia(gr('Durazno'), '2026-12-07', '[{"mortalidad": 3}]');
 \set ON_ERROR_STOP 1
 select count(*) as dias_durazno_que_ve_paraiso from aves_diario where granja_id = gr('Durazno');
 
@@ -89,10 +89,10 @@ select codigo, granja, etapa, aves, costo_ave_inicio, depreciacion_kg, casetas f
 select granja, caseta, aves from v_aves_inventario where granja in ('La Red', 'Princesita') order by 1, 2 nulls first;
 
 -- Dos días de postura en Princesita caseta 5 (la caseta ya es de la parvada nueva) → depreciación por kg
-select guardar_aves_dia(gr('Princesita'), '2026-12-02', jsonb_build_array(jsonb_build_object('caseta_id', cs('Princesita', 'Caseta 5'),
+select guardar_aves_dia(gr('Princesita'), '2026-12-07', jsonb_build_array(jsonb_build_object('caseta_id', cs('Princesita', 'Caseta 5'),
   'mortalidad', 10, 'huevo_linea', 7000, 'peso_huevo_g', 55)));
-select fecha, aves, kg_huevo, valor_ave, depreciacion, perdida_mortalidad from depreciacion_parvada((select lote_id from v_parvadas where codigo = 'RMR 2027-1'), '2026-12-03') where fecha >= '2026-12-01';
-select parvada, kg_huevo, depreciacion, perdida_mortalidad, valor_ave, aves from depreciacion_aves('2026-12-01', '2026-12-31') where parvada = 'RMR 2027-1';
+select fecha, aves, kg_huevo, valor_ave, depreciacion, perdida_mortalidad from depreciacion_parvada((select lote_id from v_parvadas where codigo = 'RMR 2027-1'), '2026-12-07') where fecha >= '2026-12-06';
+select parvada, kg_huevo, depreciacion, perdida_mortalidad, valor_ave, aves from depreciacion_aves('2026-12-07', '2026-12-31') where parvada = 'RMR 2027-1';
 
 -- Lo que entró a La Red muestra los gastos directos
 select rubro, concepto, importe, origen from entradas_granja(gr('La Red'), '2026-06-01', '2026-12-31') where origen = 'gasto' order by fecha;
@@ -108,3 +108,14 @@ select codigo, desempeno_pct from v_parvadas where codigo in ('DURAZNO BOVANS', 
 select guardar_parvada((select lote_id from v_parvadas where codigo = 'PARAÍSO BOVANS'),
   jsonb_build_object('codigo', 'PARAÍSO BOVANS', 'linea_genetica', 'Bovans', 'fecha_nacimiento', '2025-12-02', 'costo_ave_inicio', 84.42, 'fecha_valor', '2026-09-30', 'kg_huevo_ave', ''));
 select codigo, costo_ave_inicio, kg_huevo_ave, depreciacion_kg from v_parvadas where codigo = 'PARAÍSO BOVANS';
+
+-- 0034: crianza de La Red (del chat), tolvas, peso del ave y bodega de huevo
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000041';
+select codigo, etapa, aves, aves_recibidas from v_parvadas where codigo = 'LA RED OCT 2026';
+select fecha, kg, kg_antes, kg_llego, consumo_kg from tolvas_aves(gr('La Red'), '2026-12-03', '2026-12-06');
+select semana, peso_ave_min, peso_ave_g, peso_ave_max from curvas_estandar_aves where linea = 'Bovans White' and semana in (7, 8);
+select fecha, peso_ave_g from v_aves_granja_dia where granja = 'La Red' and fecha >= '2026-12-04' order by fecha;
+-- Conteo de bodega capturado en la plataforma y lo que se produjo/vendió
+select guardar_bodega_huevo(gr('Paraíso'), '2026-12-07', '[{"calidad": "huevo_linea", "piezas": 3600}, {"calidad": "huevo_roto", "piezas": 300}]');
+select guardar_lecturas_tolvas(gr('La Red'), '2026-12-07', jsonb_build_array(jsonb_build_object('caseta_id', cs('La Red', 'Caseta 1'), 'kg', 30000, 'pct', 82)));
+select fecha, calidad, producido, vendido, conteo from bodega_huevo(gr('Paraíso'), '2026-12-05', '2026-12-07') where calidad in ('huevo_linea', 'huevo_roto') order by 1, 2;

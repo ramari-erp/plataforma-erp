@@ -29,6 +29,11 @@ for (const g of GRANJAS) {
     }
   }
 }
+// Crianza La Red: 50 días con peso del ave y tolvas
+for (let i = -40; i <= -1; i++) {
+  granjaDia.push({ fecha: dia(i), granja_id: 1, granja: 'La Red', renglones: 1, casetas: 0, aves: 122500 - (i + 40) * 12, mortalidad: 12, huevo_linea: 0, huevo_sucio: 0,
+    huevo_semisucio: 0, huevo_jumbo: 0, huevo_roto: 0, huevo_blando: 0, huevos: 0, cajas: 0, kg_huevo: 0, postura_pct: 0, peso_ave_g: i % 7 === 0 || i === -1 ? 600 + i * 11 : null });
+}
 const inventario = [
   { granja_id: 2, granja: 'Durazno', caseta_id: null, caseta: null, al_dia: dia(-1), aves: 163400, lote_id: 1 },
   { granja_id: 7, granja: 'Paraíso', caseta_id: null, caseta: null, al_dia: dia(-11), aves: 0, lote_id: 2 },
@@ -40,7 +45,7 @@ const parvadas = [
   { lote_id: 1, codigo: 'DURAZNO BOVANS', granja_id: 2, granja: 'Durazno', etapa: 'postura', linea_genetica: 'Bovans', edad_semanas: 74, aves: 163400, costo_ave_inicio: 62.26, fecha_valor: dia(-40), valor_desecho_ave: 5.1, kg_huevo_ave: 10.97, depreciacion_kg: 5.2105, casetas: null, curva: 'Bovans White', desempeno_pct: 84.2, semana_desecho: 100 },
   { lote_id: 2, codigo: 'PARAÍSO BOVANS', granja_id: 7, granja: 'Paraíso', etapa: 'postura', linea_genetica: 'Bovans', edad_semanas: 53, aves: 39200, costo_ave_inicio: null, fecha_valor: null, valor_desecho_ave: 5.1, kg_huevo_ave: 25, depreciacion_kg: null, casetas: 'Caseta 1, Caseta 2, Caseta 3', curva: 'Bovans White', desempeno_pct: 78.5, semana_desecho: 100, fecha_inicio: dia(-68) },
   { lote_id: 3, codigo: 'PRINCESITA HY-LINE', granja_id: 8, granja: 'Princesita', etapa: 'postura', linea_genetica: 'Hy-Line', edad_semanas: 118, aves: 64100, costo_ave_inicio: 15.83, fecha_valor: dia(-40), valor_desecho_ave: 5.1, kg_huevo_ave: 25, depreciacion_kg: 0.4292, casetas: null },
-  { lote_id: 4, codigo: 'RMR 2027-1', granja_id: 1, granja: 'La Red', granja_crianza_id: 1, etapa: 'crianza', linea_genetica: 'Bovans', edad_semanas: 9, aves: 19600, aves_recibidas: 20000, costo_compra: 350000, valor_desecho_ave: 5.1, kg_huevo_ave: 25, casetas: 'Caseta 1' },
+  { lote_id: 4, codigo: 'RMR 2027-1', granja_id: 1, granja: 'La Red', granja_crianza_id: 1, etapa: 'crianza', linea_genetica: 'Bovans White', edad_semanas: 9, fecha_nacimiento: dia(-63), curva: 'Bovans White', aves: 19600, aves_recibidas: 20000, costo_compra: 350000, valor_desecho_ave: 5.1, kg_huevo_ave: 25, casetas: 'Caseta 1' },
 ];
 let consumos = [
   { fecha: dia(-2), tipo: 'almacen', id: 5, rubro: 'vacuna', concepto: 'SUIGEN PCV 100ML', cantidad: 4, unidad: 'frasco', importe: 1520, sin_costo: false, detalle: 'De Paraíso · Aves', capturado_por: 'Médico veterinario', se_puede_quitar: true },
@@ -78,6 +83,25 @@ export const api = {
     return out;
   },
   async kgEsperadosCurva(lote, desde, semana) { window.__curva = { lote, desde, semana }; return 17.11; },
+  async tolvasAves(granja, desde, hasta) {
+    const out = []; let kg = 30000;
+    for (let i = -30; i <= -1; i++) { const llego = i % 3 === 0 ? 18000 : 0; const antes = kg; kg = kg - 6500 + llego; const f = dia(i);
+      if (f >= desde && f <= hasta) out.push({ fecha: f, kg, pct: Math.round(kg / 730), lecturas: 2, kg_antes: antes, kg_llego: llego, consumo_kg: antes + llego - kg, dias: 1 }); }
+    return out;
+  },
+  async lecturasTolvas() { return [{ caseta_id: 45, kg: 17100, pct: 46 }]; },
+  async guardarLecturasTolvas(granja, fecha, lecturas) { window.__tolvas = { granja, fecha, lecturas }; return lecturas.length; },
+  async curvaEstandar() { return Array.from({ length: 17 }, (_, k) => ({ semana: k + 1, peso_ave_min: 60 + k * 70, peso_ave_max: 64 + k * 74, peso_ave_g: 62 + k * 72, consumo_g: 9 + k * 4, mortalidad_acum_pct: 1 + k * 0.1 })); },
+  async bodegaHuevo(granja, desde, hasta) {
+    const cal = ['huevo_linea', 'huevo_sucio', 'huevo_semisucio', 'huevo_jumbo', 'huevo_roto', 'huevo_blando'];
+    const out = [];
+    for (let i = -15; i <= -1; i++) { const f = dia(i); if (f > hasta) continue;
+      cal.forEach((c, k) => out.push({ fecha: f, calidad: c, producido: k === 0 ? 27000 : 800, vendido: k === 0 && i % 2 === 0 ? 50400 : 0, conteo: k === 0 ? 3600 * ((i + 15) % 4) + (i === -3 ? -720 : 0) : 300 * ((i + 15) % 3) })); }
+    out.push({ fecha: dia(-2), calidad: null, producido: 0, vendido: 3600, conteo: null });
+    return out;
+  },
+  async conteosBodega() { return [{ calidad: 'huevo_linea', piezas: 5430 }]; },
+  async guardarBodegaHuevo(granja, fecha, conteos) { window.__bodega = { granja, fecha, conteos }; return conteos.length; },
   async depreciacionAves() { return [
     { granja_id: 2, granja: 'Durazno', lote_id: 1, parvada: 'DURAZNO BOVANS', kg_huevo: 220000, depreciacion: 503000, perdida_mortalidad: 170000, valor_ave: 59.1, aves: 163400 },
     { granja_id: 8, granja: 'Princesita', lote_id: 3, parvada: 'PRINCESITA HY-LINE', kg_huevo: 87000, depreciacion: 37300, perdida_mortalidad: 25000, valor_ave: 15.2, aves: 64100 }]; },

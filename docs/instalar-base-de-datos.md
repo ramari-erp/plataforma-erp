@@ -76,9 +76,13 @@
 40. Repite con `supabase/migrations/0033_curvas_estandar_aves.sql` (curvas estándar de las líneas, postura real contra estándar
     y kg de huevo esperados con la curva para la depreciación).
 41. Repite con `supabase/datos/0005_curvas_estandar_aves.sql` (curvas Bovans White y Hy-Line W-80, semanas 18–100). Repetible.
-42. Revisa en **Table Editor** que existan las tablas `granjas`, `materias_primas`, `formulas`.
+42. Repite con `supabase/migrations/0034_crianza_bodega_huevo.sql` (peso del ave, alimento en tolvas, bodega de huevo contra ventas).
+43. Repite con `supabase/datos/0006_aves_chat.sql` (del chat de la División Avícola: crianza de La Red desde el 9 oct, días de
+    postura del 26 nov en adelante y conteos de bodega desde el 30 sep). Repetible; no pisa lo capturado en la plataforma.
+44. Repite con `supabase/datos/0007_pesos_estandar_aves.sql` (peso corporal y semanas de crianza de las curvas). Repetible.
+45. Revisa en **Table Editor** que existan las tablas `granjas`, `materias_primas`, `formulas`.
 
-Siempre en ese orden: 0001 → 0002 → seed → 0003 → 0004 → 0005 → 0006 → 0007 → 0008 → 0009 → 0010 → 0011 → 0012 → datos/0001 → 0013 → 0014 → datos/0002 → 0015 → 0016 → 0017 → 0018 → 0019 → 0020 → 0021 → 0022 → 0023 → 0024 → 0025 → 0026 → 0027 → 0028 → datos/0003 → 0029 → 0030 → 0031 → 0032 → datos/0004 → 0033 → datos/0005.
+Siempre en ese orden: 0001 → 0002 → seed → 0003 → 0004 → 0005 → 0006 → 0007 → 0008 → 0009 → 0010 → 0011 → 0012 → datos/0001 → 0013 → 0014 → datos/0002 → 0015 → 0016 → 0017 → 0018 → 0019 → 0020 → 0021 → 0022 → 0023 → 0024 → 0025 → 0026 → 0027 → 0028 → datos/0003 → 0029 → 0030 → 0031 → 0032 → datos/0004 → 0033 → datos/0005 → 0034 → datos/0006 → datos/0007.
 Si un archivo marca "already exists", ese archivo ya se había ejecutado: pasa al siguiente. Si una ejecución marca error, no sigas con la siguiente: copia el mensaje y compártelo.
 
 ## Qué queda cargado

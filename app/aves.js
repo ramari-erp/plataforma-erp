@@ -2,10 +2,11 @@
 import { api } from './api.js';
 import { esc, fmt, hoy, cargando, errorEn } from './ui.js';
 import { sesion } from './sesion.js';
-import { graficaLineas, graficaBarras, colorSerie } from './graficas.js';
+import { graficaLineas, graficaBarras, graficaPastel, colorSerie } from './graficas.js';
 import { pestanaRegistro } from './aves_registro.js';
 import { pestanaConsumos } from './aves_consumos.js';
 import { pestanaParvadas } from './aves_parvadas.js';
+import { pestanaBodega } from './aves_bodega.js';
 
 export const n0 = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 0 });
 export const n1 = new Intl.NumberFormat('es-MX', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -39,7 +40,7 @@ export async function contextoAves() {
 
 export const opcionesGranjas = (granjas, elegida) => granjas.map((g) => `<option value="${g.id}" ${String(g.id) === String(elegida) ? 'selected' : ''}>${esc(g.nombre)}${g.crianza ? ' (crianza)' : ''}</option>`).join('');
 
-const PESTANAS = [['resumen', 'Resumen'], ['registro', 'Registro diario'], ['consumos', 'Consumos y gastos'], ['parvadas', 'Parvadas y aves']];
+const PESTANAS = [['resumen', 'Resumen'], ['registro', 'Registro diario'], ['bodega', 'Bodega de huevo'], ['consumos', 'Consumos y gastos'], ['parvadas', 'Parvadas y aves']];
 
 export function pantallaAves(cont, seccion) {
   let vivo = true;
@@ -58,6 +59,7 @@ export function pantallaAves(cont, seccion) {
       if (actual === 'registro') pestanaRegistro(zona, ctx, sigue);
       else if (actual === 'consumos') pestanaConsumos(zona, ctx, sigue);
       else if (actual === 'parvadas') pestanaParvadas(zona, ctx, sigue);
+      else if (actual === 'bodega') pestanaBodega(zona, ctx, sigue);
       else resumen(zona, ctx, sigue);
     } catch (e) { if (vivo) errorEn(zona, e); }
   })();
@@ -79,6 +81,8 @@ function resumen(zona, ctx, sigue) {
         api.alimentoAves(lunes(desde), hasta), api.avesInventario(), api.semanasParvadas(hoy(-7 * 12)).catch(() => [])]);
       if (!sigue()) return;
       pintarResumen(res, ctx, { desde, hasta, dia, casetasDia, alimento, inventario });
+      pastelesCalidad(res.querySelector('#pasteles-calidad'), ctx, dia.reduce((m, x) => (x.huevos > 0 && x.fecha > m ? x.fecha : m), ''), sigue);
+      crianza(res, ctx, { desde, hasta, dia, inventario }, sigue);
       curvasParvadas(res, ctx, semanas);
     } catch (e) { if (sigue()) errorEn(res, e); }
   };
@@ -175,10 +179,7 @@ function pintarResumen(res, ctx, { desde, hasta, dia, casetasDia, alimento, inve
         <p class="nota">Viajes de planta con destino a la granja (área aves). Cuando se midan las tolvas se verá el consumo diario.</p></section>
       <section class="tarjeta"><h3>Huevo producido por semana (kg)</h3><div id="g-huevo"></div></section>
     </div>
-    <section class="tarjeta margen-arriba"><h3>Calidad del huevo en el periodo</h3>
-      <div class="tabla-scroll"><table><thead><tr><th>Granja</th>${CALIDADES.map(([, n]) => `<th class="num">${n}</th>`).join('')}<th class="num">Total piezas</th></tr></thead>
-      <tbody>${postura.map((g) => { const l = per.filter((x) => x.granja_id === g.id), t = suma(l, 'huevos');
-        return `<tr><td>${esc(g.nombre)}</td>${CALIDADES.map(([k]) => `<td class="num">${t ? n1.format((100 * suma(l, k)) / t) : '—'} %</td>`).join('')}<td class="num">${n0.format(t)}</td></tr>`; }).join('')}</tbody></table></div></section>
+    <section class="tarjeta margen-arriba" id="pasteles-calidad"></section>
     ${conAlimento.length ? `<section class="tarjeta margen-arriba"><h3>Alimento contra producción</h3>
       <div class="tabla-scroll"><table><thead><tr><th>Granja</th><th class="num">Alimento</th><th class="num">g por ave al día</th><th class="num">Huevo</th><th class="num">kg alimento por kg huevo</th></tr></thead>
       <tbody>${conAlimento.map((g) => { const a = suma(aliPer.filter((x) => x.granja_id === g.id), 'kg'); const l = per.filter((x) => x.granja_id === g.id); const ad = suma(l, 'aves'), kh = suma(l, 'kg_huevo');
@@ -222,4 +223,85 @@ function curvasParvadas(res, ctx, semanas) {
         { nombre: `Estándar ${l.curva}`, color: 'var(--texto-suave)', punteada: true, valores: filas.map((x) => Number(x.postura_estandar)) }],
       formato: (v) => `${n1.format(v)} %`, formatoEje: (v) => `${v} %`, titulo: `Postura de ${l.parvada} contra el estándar` });
   });
+}
+
+// ---------- Calidad del huevo de la semana (pastel por granja) ----------
+export const COLOR_CALIDAD = (i) => `var(--cal-${i + 1})`;
+function pastelesCalidad(sec, ctx, ultima, sigue) {
+  if (!sec || !ultima) { if (sec) sec.remove(); return; }
+  sec.innerHTML = `<div class="encabezado-seccion"><h3>Calidad del huevo de la semana</h3>
+      <label>Semana que termina el<input type="date" name="dia" value="${ultima}" max="${hoy()}"></label></div>
+    <p class="nota" data-rango></p><div class="pasteles"></div>`;
+  const inp = sec.querySelector('input'), zona = sec.querySelector('.pasteles');
+  const pintar = async () => {
+    const hasta = inp.value, desde = masDias(hasta, -6);
+    sec.querySelector('[data-rango]').textContent = `Del ${diaCorto(desde)} al ${diaCorto(hasta)} (7 días). Cambia el día para ver otra semana.`;
+    cargando(zona);
+    try {
+      const filas = await api.avesGranjaDia(desde, hasta);
+      if (!sigue()) return;
+      const granjas = ctx.granjas.filter((g) => !g.crianza && filas.some((x) => x.granja_id === g.id && x.huevos > 0));
+      if (!granjas.length) { zona.innerHTML = '<p class="vacio">Sin huevo registrado esa semana.</p>'; return; }
+      zona.innerHTML = granjas.map((g) => `<div data-granja="${g.id}"><h4>${esc(g.nombre)}</h4><div></div></div>`).join('');
+      granjas.forEach((g) => {
+        const l = filas.filter((x) => x.granja_id === g.id);
+        const t = suma(l, 'huevos');
+        graficaPastel(zona.querySelector(`[data-granja="${g.id}"] > div`), {
+          segmentos: CALIDADES.map(([k, n], i) => ({ nombre: n, valor: suma(l, k), color: COLOR_CALIDAD(i) })),
+          formato: (v) => `${n0.format(v)} pz · ${n1.format(v / PIEZAS_CAJA)} cajas`, centro: `${n0.format(t / PIEZAS_CAJA)} cajas`,
+          titulo: `Calidad del huevo de ${g.nombre}` });
+      });
+    } catch (e) { if (sigue()) errorEn(zona, e); }
+  };
+  inp.addEventListener('change', pintar);
+  pintar();
+}
+
+// ---------- Crianza: peso del ave contra la curva y alimento en tolvas ----------
+async function crianza(res, ctx, { desde, hasta, dia, inventario }, sigue) {
+  const granjas = ctx.granjas.filter((g) => g.crianza);
+  if (!granjas.length) return;
+  try {
+    const parvadas = (await api.parvadas()).filter((p) => p.etapa === 'crianza' && granjas.some((g) => g.id === p.granja_id));
+    if (!parvadas.length || !sigue()) return;
+    for (const p of parvadas) {
+      const g = granjas.find((x) => x.id === p.granja_id);
+      const [curva, tolvas] = await Promise.all([p.curva ? api.curvaEstandar(p.curva) : [], api.tolvasAves(g.id, desde, hasta)]);
+      if (!sigue()) return;
+      const semanaDe = (f) => Math.floor((new Date(`${f}T12:00:00`) - new Date(`${p.fecha_nacimiento}T12:00:00`)) / (7 * 864e5));
+      const est = (f) => curva.find((c) => c.semana === Math.max(1, semanaDe(f)));
+      const filas = dia.filter((x) => x.granja_id === g.id && x.fecha >= desde).sort((a, b) => a.fecha.localeCompare(b.fecha));
+      const conPeso = filas.filter((x) => x.peso_ave_g);
+      const ult = conPeso.at(-1), e = ult && est(ult.fecha);
+      const vivas = inventario.filter((x) => x.granja_id === g.id).reduce((s, x) => s + Number(x.aves || 0), 0);
+      const mortAcum = p.aves_recibidas ? (100 * (p.aves_recibidas - vivas)) / p.aves_recibidas : null;
+      const consumos = tolvas.filter((t) => t.consumo_kg > 0 && t.dias === 1).slice(-7);
+      const gAve = consumos.length && vivas ? (1000 * consumos.reduce((s, t) => s + Number(t.consumo_kg), 0)) / consumos.length / vivas : null;
+      const ultT = tolvas.at(-1);
+      const sec = document.createElement('section');
+      sec.className = 'tarjeta margen-arriba';
+      sec.id = `crianza-${g.id}`;
+      sec.innerHTML = `<h3>Crianza ${esc(g.nombre)} · ${esc(p.codigo)}</h3>
+        <p class="nota">${esc(p.linea_genetica || 'Línea sin capturar')} · semana ${p.edad_semanas ?? '—'} de vida · llegaron ${n0.format(p.aves_recibidas || 0)} pollitas</p>
+        <div class="kpis">
+          <div class="kpi"><span>Aves vivas</span><b>${n0.format(vivas)}</b><small>mortalidad acumulada ${mortAcum == null ? '—' : `${n2.format(mortAcum)} %`}${e?.mortalidad_acum_pct != null ? ` (estándar ${n2.format(e.mortalidad_acum_pct)} %)` : ''}</small></div>
+          <div class="kpi ${e?.peso_ave_min && ult.peso_ave_g < e.peso_ave_min ? 'kpi-alerta' : ''}"><span>Peso del ave</span><b>${ult ? `${n0.format(ult.peso_ave_g)} g` : '—'}</b>
+            <small>${e?.peso_ave_g ? `estándar ${e.peso_ave_min ? `${n0.format(e.peso_ave_min)}–${n0.format(e.peso_ave_max)}` : n0.format(e.peso_ave_g)} g (semana ${semanaDe(ult.fecha)})` : ''}</small></div>
+          <div class="kpi"><span>Alimento en tolvas</span><b>${ultT ? fmt.t(ultT.kg) : '—'}</b><small>${ultT ? `${ultT.pct != null ? `${n0.format(ultT.pct)} % · ` : ''}${diaCorto(ultT.fecha)}` : 'sin lecturas'}</small></div>
+          <div class="kpi"><span>Consumo estimado</span><b>${gAve ? `${n0.format(gAve)} g` : '—'}</b><small>${gAve ? `por ave al día (${consumos.length} días)${e?.consumo_g ? ` · estándar ${n0.format(e.consumo_g)} g` : ''}` : 'con tolvas y viajes de planta'}</small></div>
+        </div>
+        <div class="graficas margen-arriba"><div><h4>Peso del ave contra el estándar</h4><div data-g="peso"></div></div>
+          <div><h4>Alimento en tolvas (kg)</h4><div data-g="tolvas"></div></div></div>`;
+      const ref = res.querySelector('#curvas-aves') || null;
+      res.insertBefore(sec, ref);
+      graficaLineas(sec.querySelector('[data-g="peso"]'), { etiquetas: conPeso.map((x) => diaCorto(x.fecha)), min0: false,
+        series: [{ nombre: 'Real', color: colorSerie(0), valores: conPeso.map((x) => Number(x.peso_ave_g)) },
+          { nombre: 'Estándar mínimo', color: 'var(--texto-suave)', punteada: true, valores: conPeso.map((x) => (est(x.fecha)?.peso_ave_min ?? est(x.fecha)?.peso_ave_g) ?? null) },
+          { nombre: 'Estándar máximo', color: 'var(--texto-suave)', punteada: true, valores: conPeso.map((x) => (est(x.fecha)?.peso_ave_max ?? null)) }].filter((s) => s.valores.some((v) => v != null)),
+        formato: (v) => `${n0.format(v)} g`, titulo: 'Peso del ave' });
+      graficaLineas(sec.querySelector('[data-g="tolvas"]'), { etiquetas: tolvas.map((t) => diaCorto(t.fecha)),
+        series: [{ nombre: 'Kg en tolvas', color: colorSerie(0), valores: tolvas.map((t) => Number(t.kg)) }],
+        formato: (v) => `${n0.format(v)} kg`, formatoEje: (v) => `${n0.format(v / 1000)} t`, titulo: 'Alimento en tolvas' });
+    }
+  } catch (e) { /* la crianza es complementaria: si falla no tapa el resumen */ console.warn(e); }
 }

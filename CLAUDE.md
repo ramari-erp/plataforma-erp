@@ -100,6 +100,13 @@ Todo en español: tablas, columnas, interfaz y mensajes.
   semana de edad (días < 20 % de postura no cuentan); `desempeno_parvada()` = % del estándar últimas 8 semanas. `kg_huevo_ave` =
   kg que LE QUEDAN por ave desde `fecha_valor` hasta `semana_desecho`: `kg_esperados_curva()` (curva ave-día × desempeño; pasada la
   semana 100 usa la 100); se llena solo al trasladar y en guardar_parvada si viene vacío.
+  Crianza y bodega (0034): `aves_diario.peso_ave_g` contra `curvas_estandar_aves.peso_ave_min/max` (semanas 1–17 en datos/0007);
+  `lecturas_tolvas` (kg por caseta o granja) y `tolvas_aves()` = consumo estimado (lectura anterior + órdenes área aves − hoy).
+  Bodega de huevo: `bodega_huevo_conteos` (piezas por calidad al cierre; caja 360, cono 30); `bodega_huevo(granja, desde, hasta)` =
+  producido, vendido (ventas de huevo con la granja; `calidades_venta.calidad_bodega` relaciona la calidad) y conteo por día;
+  aves_bodega.js calcula "debería quedar" = conteo anterior + producido − vendido y la diferencia. Resumen: pastel de calidad por
+  granja de los 7 días que terminan en el día elegido; sección de crianza (peso, tolvas, consumo).
+  Datos del chat de WhatsApp: `scripts/leer_chat_aves.py` + `scripts/generar_aves_chat.py` → datos/0006 (el chat no se sube al repo).
 - Almacenes de planta (`grupos_almacen`): Sorgo (zona roja 4,800 t + 10 t tolvas) y Maíz (zona amarilla 1,350 t + 10 t) separados (0023).
 - Materias primas nuevas: `crear_materia_prima()` (capturista de planta) las deja `revisada = false`; el
   administrador las revisa en Planta → Materias primas. Duplicados por `nombre_normalizado()` (sin acentos).

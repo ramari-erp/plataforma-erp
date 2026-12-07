@@ -288,3 +288,20 @@ td.notas-celda { white-space: normal; min-width: 200px; color: var(--texto-suave
 .grafica-leyenda i.punteada { background: none; border-top: 2px dashed; height: 0; width: 14px; border-radius: 0; vertical-align: 3px; }
 .curvas-parvadas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 12px; }
 .curvas-parvadas h4 { margin: 0 0 2px; }
+:root { --cal-1: #257de0; --cal-2: #f47230; --cal-3: #00b894; --cal-4: #f2a600; --cal-5: #ee7fac; --cal-6: #008a17; }
+@media (prefers-color-scheme: dark) { :root { --cal-1: #338ced; --cal-2: #e76624; --cal-3: #00a888; --cal-4: #d28e05; --cal-5: #e24d8b; --cal-6: #0aac23; } }
+.pastel { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.pastel svg { width: 150px; height: 150px; flex: none; }
+.pastel .rebanada { stroke: var(--superficie); stroke-width: 2; }
+.pastel-centro { font-size: 15px; font-weight: 700; fill: var(--texto); }
+.pastel-leyenda { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: .85rem; flex: 1; min-width: 150px; }
+.pastel-leyenda li { display: grid; grid-template-columns: 12px 1fr auto; column-gap: 6px; align-items: baseline; }
+.pastel-leyenda i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.pastel-leyenda b { font-variant-numeric: tabular-nums; }
+.pastel-leyenda small { grid-column: 2 / -1; color: var(--texto-suave); margin-top: -2px; }
+.pasteles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; }
+.pasteles h4 { margin: 0 0 6px; }
+.campos-bodega { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.campos-bodega .cajas-conos { display: flex; gap: 4px; }
+.campos-bodega .cajas-conos input { width: 100%; min-width: 0; }
+@media (max-width: 480px) { .campos-bodega { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

@@ -25,9 +25,10 @@ export function pestanaRegistro(zona, ctx, sigue) {
     cargando(cap);
     try {
       const g = granja(), fecha = f.fecha.value;
-      const [inv, previos] = await Promise.all([api.avesInventario(), api.avesDiario({ granja: g.id, desde: masDias(fecha, -8), hasta: fecha })]);
+      const [inv, previos, extra] = await Promise.all([api.avesInventario(), api.avesDiario({ granja: g.id, desde: masDias(fecha, -8), hasta: fecha }),
+        g.crianza ? api.lecturasTolvas(g.id, fecha) : api.conteosBodega(g.id, fecha)]);
       if (!sigue()) return;
-      pintarDia(cap, ctx, g, fecha, inv.filter((x) => x.granja_id === g.id), previos, () => modo, () => { cargarDia(); cargarMes(); });
+      pintarDia(cap, ctx, g, fecha, inv.filter((x) => x.granja_id === g.id), previos, () => modo, () => { cargarDia(); cargarMes(); }, extra);
     } catch (e) { if (sigue()) errorEn(cap, e); }
   };
   const cargarMes = async () => {
@@ -59,7 +60,7 @@ export function pestanaRegistro(zona, ctx, sigue) {
   cargarDia(); cargarMes();
 }
 
-function pintarDia(cap, ctx, g, fecha, inv, previos, modo, recargar) {
+function pintarDia(cap, ctx, g, fecha, inv, previos, modo, recargar, extra = []) {
   const delDia = previos.filter((x) => x.fecha === fecha);
   const general = inv.find((x) => !x.caseta_id);
   const conCaseta = inv.filter((x) => x.caseta_id && x.aves > 0);
@@ -92,12 +93,23 @@ function pintarDia(cap, ctx, g, fecha, inv, previos, modo, recargar) {
           <div class="campos-dia">
             <label>Mortalidad<input type="number" name="mortalidad" min="0" step="1" inputmode="numeric" value="${r.mortalidad ?? ''}"></label>
             ${huevo ? `${CALIDADES.map(([k, n]) => `<label>${n}<input type="number" name="${k}" data-huevo min="0" step="${modo() === 'cajas' ? 'any' : '1'}" inputmode="decimal" value="${mostrar(r[k])}"></label>`).join('')}
-            <label>Peso huevo (g)<input type="number" name="peso_huevo_g" min="30" max="90" step="0.01" inputmode="decimal" value="${r.peso_huevo_g ?? ''}"></label>` : ''}
+            <label>Peso huevo (g)<input type="number" name="peso_huevo_g" min="30" max="90" step="0.01" inputmode="decimal" value="${r.peso_huevo_g ?? ''}"></label>`
+              : `<label>Peso del ave (g)<input type="number" name="peso_ave_g" min="1" max="4000" step="1" inputmode="numeric" value="${r.peso_ave_g ?? ''}"></label>`}
             <label class="campo-notas">Notas<input name="notas" value="${esc(r.notas || '')}" placeholder="Opcional"></label>
           </div>
           ${huevo ? '<p class="resumen-unidad nota"></p>' : ''}
         </fieldset>`;
       }).join('')}</div>
+      ${huevo ? `<fieldset class="tarjeta" id="bodega-dia"><legend><b>Bodega al cierre</b> <small>conteo físico (cajas y conos de 30)</small></legend>
+        <div class="campos-bodega">${CALIDADES.map(([k, n]) => { const pz = extra.find((x) => x.calidad === k)?.piezas;
+          return `<label>${n}<span class="cajas-conos"><input type="number" min="0" step="1" inputmode="numeric" data-bodega="${k}" data-parte="cajas" placeholder="cajas" aria-label="${n}: cajas" value="${pz == null ? '' : Math.floor(pz / PIEZAS_CAJA)}">
+            <input type="number" min="0" step="1" inputmode="numeric" data-bodega="${k}" data-parte="conos" placeholder="conos" aria-label="${n}: conos" value="${pz == null ? '' : Math.round((pz % PIEZAS_CAJA) / 30)}"></span></label>`; }).join('')}</div>
+        <p class="nota">Opcional. Con esto se compara lo que hay en bodega contra lo producido y vendido (pestaña Bodega de huevo).</p></fieldset>`
+      : `<fieldset class="tarjeta" id="tolvas-dia"><legend><b>Alimento en tolvas</b> <small>kg al revisar</small></legend>
+        <div class="campos-bodega">${g.casetas.map((c) => { const l = extra.find((x) => x.caseta_id === c.id);
+          return `<label>${esc(c.nombre)}<span class="cajas-conos"><input type="number" min="0" step="1" inputmode="numeric" data-tolva="${c.id}" data-parte="kg" placeholder="kg" aria-label="${esc(c.nombre)}: kg" value="${l?.kg ?? ''}">
+            <input type="number" min="0" max="110" step="1" inputmode="numeric" data-tolva="${c.id}" data-parte="pct" placeholder="%" aria-label="${esc(c.nombre)}: %" value="${l?.pct ?? ''}"></span></label>`; }).join('')}</div>
+        <p class="nota">Con lo que llega de planta, el sistema estima el consumo diario.</p></fieldset>`}
       <div id="confirmar-dia"></div>
       ${ctx.puedeCapturar ? `<button class="boton boton-primario" type="submit">${yaHay ? 'Guardar corrección' : 'Guardar día'}</button>` : '<p class="nota">Tienes permiso solo para ver.</p>'}
     </form>`;
@@ -156,6 +168,14 @@ function pintarDia(cap, ctx, g, fecha, inv, previos, modo, recargar) {
     boton.disabled = true;
     try {
       await api.guardarAvesDia(g.id, fecha, renglones.map(({ u, p7, postura, huevos, ...r }) => r));
+      const bod = CALIDADES.map(([k]) => {
+        const v = (p) => form.querySelector(`[data-bodega="${k}"][data-parte="${p}"]`)?.value ?? '';
+        return v('cajas') === '' && v('conos') === '' ? null : { calidad: k, piezas: Number(v('cajas') || 0) * PIEZAS_CAJA + Number(v('conos') || 0) * 30 };
+      }).filter(Boolean);
+      if (bod.length) await api.guardarBodegaHuevo(g.id, fecha, bod);
+      const tol = [...form.querySelectorAll('[data-tolva][data-parte="kg"]')].filter((i) => i.value !== '')
+        .map((i) => ({ caseta_id: Number(i.dataset.tolva), kg: Number(i.value), pct: form.querySelector(`[data-tolva="${i.dataset.tolva}"][data-parte="pct"]`).value || null }));
+      if (tol.length) await api.guardarLecturasTolvas(g.id, fecha, tol);
       aviso(`Registro del ${diaCorto(fecha)} guardado.`);
       recargar();
     } catch (e) { aviso(e.message, 'error'); boton.disabled = false; confirmado = false; }
@@ -195,16 +215,16 @@ function tablaMes(zona, g, filas, abrir) {
   const s = (k) => filas.reduce((t, x) => t + Number(x[k] || 0), 0);
   const huevo = !g.crianza;
   zona.innerHTML = `<div class="tabla-scroll"><table class="tabla-mes-aves"><thead><tr><th>Día</th><th class="num">Aves</th><th class="num">Mortalidad</th>
-    ${huevo ? `${CALIDADES.map(([, n]) => `<th class="num">${n}</th>`).join('')}<th class="num">Total</th><th class="num">Cajas</th><th class="num">Kg</th><th class="num">Postura</th><th class="num">Peso g</th>` : ''}</tr></thead>
+    ${huevo ? `${CALIDADES.map(([, n]) => `<th class="num">${n}</th>`).join('')}<th class="num">Total</th><th class="num">Cajas</th><th class="num">Kg</th><th class="num">Postura</th><th class="num">Peso g</th>` : '<th class="num">Peso del ave g</th>'}</tr></thead>
     <tbody>${filas.map((x) => `<tr><td><a href="#" data-dia="${x.fecha}">${diaCorto(x.fecha)}</a>${x.casetas ? ` <small>${x.casetas} casetas</small>` : ''}</td>
       <td class="num">${n0.format(x.aves || 0)}</td><td class="num">${n0.format(x.mortalidad)}</td>
       ${huevo ? `${CALIDADES.map(([k]) => `<td class="num">${n0.format(x[k])}</td>`).join('')}<td class="num"><b>${n0.format(x.huevos)}</b></td>
       <td class="num">${n0.format(x.cajas)}</td><td class="num">${n0.format(x.kg_huevo || 0)}</td>
       <td class="num ${x.postura_pct != null && (x.postura_pct < 30 || x.postura_pct > 100) ? 'dif-menos' : ''}">${x.postura_pct == null ? '—' : `${n1.format(x.postura_pct)} %`}</td>
-      <td class="num">${x.peso_huevo_g ? n1.format(x.peso_huevo_g) : '—'}</td>` : ''}</tr>`).join('')}
+      <td class="num">${x.peso_huevo_g ? n1.format(x.peso_huevo_g) : '—'}</td>` : `<td class="num">${x.peso_ave_g ? n0.format(x.peso_ave_g) : '—'}</td>`}</tr>`).join('')}
     <tr class="fila-grupo"><td>Mes</td><td></td><td class="num">${n0.format(s('mortalidad'))}</td>
       ${huevo ? `${CALIDADES.map(([k]) => `<td class="num">${n0.format(s(k))}</td>`).join('')}<td class="num">${n0.format(s('huevos'))}</td>
       <td class="num">${n0.format(s('huevos') / PIEZAS_CAJA)}</td><td class="num">${n0.format(s('kg_huevo'))}</td>
-      <td class="num">${s('aves') ? `${n1.format((100 * s('huevos')) / s('aves'))} %` : '—'}</td><td></td>` : ''}</tr></tbody></table></div>`;
+      <td class="num">${s('aves') ? `${n1.format((100 * s('huevos')) / s('aves'))} %` : '—'}</td><td></td>` : '<td></td>'}</tr></tbody></table></div>`;
   zona.querySelectorAll('[data-dia]').forEach((a) => { a.onclick = (ev) => { ev.preventDefault(); abrir(a.dataset.dia); }; });
 }

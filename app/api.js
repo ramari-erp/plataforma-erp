@@ -439,6 +439,17 @@ export const api = {
   async kgEsperadosCurva(lote, desde, semanaDesecho) {
     return ok(await sb.rpc('kg_esperados_curva', { p_lote: lote, p_desde: desde, p_semana_desecho: semanaDesecho ?? null, p_desempeno: null }));
   },
+  async tolvasAves(granja, desde, hasta) { return ok(await sb.rpc('tolvas_aves', { p_granja: granja, p_desde: desde, p_hasta: hasta })); },
+  async lecturasTolvas(granja, fecha) { return ok(await sb.from('lecturas_tolvas').select('caseta_id,kg,pct').eq('granja_id', granja).eq('fecha', fecha)); },
+  async guardarLecturasTolvas(granja, fecha, lecturas) {
+    return ok(await sb.rpc('guardar_lecturas_tolvas', { p_granja: granja, p_fecha: fecha, p_lecturas: lecturas }));
+  },
+  async curvaEstandar(linea) { return ok(await sb.from('curvas_estandar_aves').select('*').eq('linea', linea).order('semana')); },
+  async bodegaHuevo(granja, desde, hasta) { return ok(await sb.rpc('bodega_huevo', { p_granja: granja, p_desde: desde, p_hasta: hasta })); },
+  async conteosBodega(granja, fecha) { return ok(await sb.from('bodega_huevo_conteos').select('calidad,piezas').eq('granja_id', granja).eq('fecha', fecha)); },
+  async guardarBodegaHuevo(granja, fecha, conteos) {
+    return ok(await sb.rpc('guardar_bodega_huevo', { p_granja: granja, p_fecha: fecha, p_conteos: conteos }));
+  },
   async depreciacionAves(desde, hasta) { return ok(await sb.rpc('depreciacion_aves', { p_desde: desde, p_hasta: hasta })); },
   async existenciasAves(granja) { return ok(await sb.rpc('existencias_aves', { p_granja: granja })); },
   async consumosAves(granja, desde, hasta) { return ok(await sb.rpc('consumos_aves', { p_granja: granja, p_desde: desde, p_hasta: hasta })); },
