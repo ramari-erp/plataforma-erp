@@ -34,6 +34,7 @@ const FALSAS = { '/app/api.js': 'api_falsa_aves.js', '/app/api_falsa_granjas.js'
     await pg.waitForSelector('#crianza-1 [data-g="tolvas"] svg');
     console.log(nombre, 'crianza:', (await pg.textContent('#crianza-1 .kpis')).replace(/\s+/g, ' ').trim());
     await pg.waitForSelector('#curvas-aves svg');
+    console.log(nombre, 'curvas sin la crianza:', await pg.$$eval('#curvas-aves h4', (l) => l.map((x) => x.textContent).join(', ')));
     console.log(nombre, 'curvas:', await pg.$$eval('#curvas-aves .curvas-parvadas > div', (l) => l.map((x) => x.querySelector('.nota').textContent.replace(/\s+/g, ' ').trim()).join(' | ')));
     await anchoMax('resumen');
     await pg.screenshot({ path: `${OUT}/${nombre}-aves-resumen.png`, fullPage: true });
@@ -111,6 +112,11 @@ const FALSAS = { '/app/api.js': 'api_falsa_aves.js', '/app/api_falsa_granjas.js'
     console.log(nombre, 'parvadas:', await pg.$$eval('.parvada h3', (l) => l.map((x) => x.textContent).join(', ')));
     await pg.click('.parvada[data-lote="4"] [data-costo]'); await pg.waitForSelector('.parvada[data-lote="4"] table');
     console.log(nombre, 'costo pollita:', (await pg.textContent('.parvada[data-lote="4"] .fila-grupo')).replace(/\s+/g, ' ').trim());
+    console.log(nombre, 'faltan datos:', await pg.$$eval('.parvada', (l) => l.map((a) => a.querySelector('h3').textContent + ': ' + (a.querySelector('.faltan')?.textContent.replace(/\s+/g, ' ').trim() || 'completa')).join(' | ')));
+    await pg.click('.parvada[data-lote="4"] [data-editar]'); await pg.waitForSelector('#form-parvada-4');
+    await pg.fill('#form-parvada-4 [name=costo_compra]', '350000');
+    console.log(nombre, 'por pollita:', await pg.textContent('#form-parvada-4 [data-por-pollita]'));
+    await pg.click('#form-parvada-4 [data-cancelar]');
     await pg.click('.parvada[data-lote="2"] [data-editar]'); await pg.waitForSelector('[data-sugerencia] [data-usar]');
     console.log(nombre, 'sugerencia curva:', (await pg.textContent('[data-sugerencia]')).replace(/\s+/g, ' ').trim());
     await pg.fill('.parvada[data-lote="2"] [name=costo_ave_inicio]', '84.42'); await pg.click('[data-sugerencia] [data-usar]');

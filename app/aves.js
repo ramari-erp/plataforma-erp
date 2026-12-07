@@ -127,7 +127,7 @@ function pintarResumen(res, ctx, { desde, hasta, dia, casetasDia, alimento, inve
     const mort7 = suma(semana, 'mortalidad');
     const aves = avesHoy(g);
     if (!ult) return `<div class="tarjeta tarjeta-granja" style="--color:${g.color}"><h3>${esc(g.nombre)}</h3>
-      <p class="cifra">${n0.format(aves)} <small>aves</small></p><p class="nota">${g.crianza ? 'Crianza' : 'Sin huevo registrado'} · mortalidad 7 días: ${n0.format(mort7)}</p></div>`;
+      <p class="cifra">${n0.format(aves)} <small>aves</small></p><p class="nota">${g.crianza ? 'Crianza: aún no pone huevo. Su alimento, vacunas y gastos se acumulan para depreciarse en la postura' : 'Sin huevo registrado'} · mortalidad 7 días: ${n0.format(mort7)}</p></div>`;
     const p7 = prom(filas.filter((x) => x.fecha < ult.fecha && x.fecha >= masDias(ult.fecha, -7)).map((x) => Number(x.postura_pct)));
     const dif = p7 == null ? null : Number(ult.postura_pct) - p7;
     return `<div class="tarjeta tarjeta-granja" style="--color:${g.color}">
@@ -200,7 +200,8 @@ function pintarResumen(res, ctx, { desde, hasta, dia, casetasDia, alimento, inve
 
 // Postura real de cada parvada por semana de edad contra la curva estándar de su línea.
 function curvasParvadas(res, ctx, semanas) {
-  const lotes = [...new Map(semanas.filter((x) => x.curva && ctx.granjas.some((g) => g.id === x.granja_id)).map((x) => [x.lote_id, x])).values()];
+  // Solo parvadas en postura: la crianza (antes de la semana 16–18) no pone huevo
+  const lotes = [...new Map(semanas.filter((x) => x.curva && x.postura_real != null && x.semana >= 16 && ctx.granjas.some((g) => g.id === x.granja_id)).map((x) => [x.lote_id, x])).values()];
   if (!lotes.length) return;
   const sec = document.createElement('section');
   sec.className = 'tarjeta margen-arriba';

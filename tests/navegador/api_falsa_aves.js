@@ -72,6 +72,7 @@ export const api = {
   async parvadas() { return parvadas; },
   async crearParvada(p) { window.__parvada = p; return 9; },
   async guardarParvada(l, p) { window.__parvadaEditada = { l, p }; },
+  async editarParvada(l, p) { window.__parvadaEditada = { l, p }; },
   async costoCrianza() { return [{ rubro: 'compra de pollita', importe: 350000, movimientos: 1 }, { rubro: 'alimento', importe: 410000, movimientos: 30 }, { rubro: 'luz', importe: 60000, movimientos: 2 }, { rubro: 'vacuna', importe: 19000, movimientos: 3 }]; },
   async trasladarParvada(lote, fecha, destino, casetas, costo) { window.__traslado = { lote, fecha, destino, casetas, costo }; return 42.0513; },
   async semanasParvadas() {
@@ -80,6 +81,7 @@ export const api = {
       for (let k = 0; k < 9; k++) out.push({ lote_id: lote, parvada, granja_id: gid, granja, curva, semana: s0 + k, dias: 7, postura_real: real0 - k * 0.6, postura_estandar: est0 - k * 0.35,
         pct_estandar: (100 * (real0 - k * 0.6)) / (est0 - k * 0.35), peso_real: 62.4, peso_estandar: 63.1 });
     }
+    out.push({ lote_id: 4, parvada: 'RMR 2027-1', granja_id: 1, granja: 'La Red', curva: 'Bovans White', semana: 8, dias: 7, postura_real: null, postura_estandar: 0, pct_estandar: null });
     return out;
   },
   async kgEsperadosCurva(lote, desde, semana) { window.__curva = { lote, desde, semana }; return 17.11; },

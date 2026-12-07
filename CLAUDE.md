@@ -106,6 +106,9 @@ Todo en español: tablas, columnas, interfaz y mensajes.
   producido, vendido (ventas de huevo con la granja; `calidades_venta.calidad_bodega` relaciona la calidad) y conteo por día;
   aves_bodega.js calcula "debería quedar" = conteo anterior + producido − vendido y la diferencia. Resumen: pastel de calidad por
   granja de los 7 días que terminan en el día elegido; sección de crianza (peso, tolvas, consumo).
+  Edición de parvadas (0035): `editar_parvada(lote, p)` solo administrador (todos los datos; no toca inventario); la tarjeta
+  marca "Faltan datos" (línea, nacimiento, pollitas y costo en crianza, valor por ave en postura). La crianza no entra a las
+  curvas de postura: sus costos se acumulan y se deprecian al pasar a postura.
   Datos del chat de WhatsApp: `scripts/leer_chat_aves.py` + `scripts/generar_aves_chat.py` → datos/0006 (el chat no se sube al repo).
 - Almacenes de planta (`grupos_almacen`): Sorgo (zona roja 4,800 t + 10 t tolvas) y Maíz (zona amarilla 1,350 t + 10 t) separados (0023).
 - Materias primas nuevas: `crear_materia_prima()` (capturista de planta) las deja `revisada = false`; el

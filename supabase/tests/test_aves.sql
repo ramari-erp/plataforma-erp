@@ -119,3 +119,15 @@ select fecha, peso_ave_g from v_aves_granja_dia where granja = 'La Red' and fech
 select guardar_bodega_huevo(gr('Paraíso'), '2026-12-07', '[{"calidad": "huevo_linea", "piezas": 3600}, {"calidad": "huevo_roto", "piezas": 300}]');
 select guardar_lecturas_tolvas(gr('La Red'), '2026-12-07', jsonb_build_array(jsonb_build_object('caseta_id', cs('La Red', 'Caseta 1'), 'kg', 30000, 'pct', 82)));
 select fecha, calidad, producido, vendido, conteo from bodega_huevo(gr('Paraíso'), '2026-12-05', '2026-12-07') where calidad in ('huevo_linea', 'huevo_roto') order by 1, 2;
+
+-- 0035: edición completa de la parvada, solo administrador
+\set ON_ERROR_STOP 0
+select editar_parvada((select lote_id from v_parvadas where codigo = 'LA RED OCT 2026'), '{"codigo": "LA RED OCT 2026", "costo_compra": "2100000"}');
+\set ON_ERROR_STOP 1
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000043';
+select editar_parvada((select lote_id from v_parvadas where codigo = 'LA RED OCT 2026'), jsonb_build_object('codigo', 'LA RED OCT 2026',
+  'etapa', 'crianza', 'linea_genetica', 'Bovans White', 'fecha_nacimiento', '2026-10-09', 'fecha_inicio', '2026-10-09',
+  'aves_recibidas', 124746, 'costo_compra', 2183055, 'notas', 'Costo capturado por el administrador'));
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000041';
+select codigo, etapa, aves_recibidas, costo_compra, round(costo_compra / aves_recibidas, 2) as por_pollita, notas from v_parvadas where codigo = 'LA RED OCT 2026';
+select rubro, importe from costo_crianza((select lote_id from v_parvadas where codigo = 'LA RED OCT 2026'));

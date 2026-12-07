@@ -430,6 +430,7 @@ export const api = {
   },
   async parvadas() { return ok(await sb.from('v_parvadas').select('*').order('etapa').order('codigo')); },
   async crearParvada(p) { return ok(await sb.rpc('crear_parvada', { p })); },
+  async editarParvada(lote, p) { return ok(await sb.rpc('editar_parvada', { p_lote: lote, p })); },
   async guardarParvada(lote, p) { return ok(await sb.rpc('guardar_parvada', { p_lote: lote, p })); },
   async costoCrianza(lote) { return ok(await sb.rpc('costo_crianza', { p_lote: lote })); },
   async trasladarParvada(lote, fecha, destino, casetas, costoAve) {
