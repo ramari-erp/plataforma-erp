@@ -60,6 +60,7 @@ export function pantallaCobranza(cont, pestanas) {
   filtros.hasta.value = hoy();
   let editor = null;
   let estadoAbierto = null;
+  const catalogos = { empresas: [] };
 
   const pintarSaldos = async () => {
     try {
@@ -118,8 +119,26 @@ export function pantallaCobranza(cont, pestanas) {
               <td class="num">${m.cargo ? dinero(m.cargo, moneda) : ''}</td><td class="num">${m.abono ? dinero(m.abono, moneda) : ''}</td><td class="num">${dinero(saldo, moneda)}</td>
               ${puede ? `<td class="acciones">${m.pago ? botonesPago(m.pago.id) : ''}</td>` : ''}</tr>`; }).join('')}</tbody>
           </table></div><p><b>Saldo al día: ${dinero(saldo, moneda)}</b>${saldo < 0 ? ' (a favor del cliente)' : ''}</p>` : '<p class="vacio">Sin movimientos a crédito.</p>'}
+          ${puede && ventas.some((v) => v.forma_pago === 'credito') ? `<details class="margen-arriba" id="facturar-juntas"><summary><b>Una factura para varias ventas</b></summary>
+            <p class="nota">Cuando el cliente paga varias ventas con una sola factura (p. ej. Surexport). Cada venta queda con esa factura por lo que le falta facturar.</p>
+            <div class="tabla-scroll"><table class="tabla-captura"><thead><tr><th></th><th>Fecha</th><th>Venta</th><th class="num">Total</th><th>Facturas</th></tr></thead>
+            <tbody>${ventas.filter((v) => v.forma_pago === 'credito').map((v) => `<tr><td><input type="checkbox" data-facturar="${v.id}" aria-label="Facturar la venta del ${fmt.fecha(v.fecha)}"></td>
+              <td>${fmt.fecha(v.fecha)}</td><td>${esc(ESPECIES[v.especie] || v.especie)}${v.folio ? ` · folio ${esc(v.folio)}` : ''}</td><td class="num">${dinero(v.total, moneda)}</td><td>${esc(v.factura || '—')}</td></tr>`).join('')}</tbody></table></div>
+            <div class="en-linea margen-arriba"><label>Número de factura<input name="fj_numero" maxlength="60"></label>
+              <label>Razón social<select name="fj_empresa">${(catalogos.empresas || []).map((e) => `<option value="${e.id}">${esc(e.nombre)}</option>`).join('')}</select></label>
+              <label>Fecha<input type="date" name="fj_fecha" value="${hoy()}"></label>
+              <button type="button" class="boton boton-primario" id="btn-facturar-juntas">Poner la factura</button></div></details>` : ''}
           <button type="button" class="boton boton-chico" id="cerrar-estado">Cerrar</button>
         </div>`;
+      zEstado.querySelector('#btn-facturar-juntas')?.addEventListener('click', async () => {
+        const ids = [...zEstado.querySelectorAll('[data-facturar]:checked')].map((i) => Number(i.dataset.facturar));
+        const numero = zEstado.querySelector('[name=fj_numero]').value.trim();
+        if (!ids.length || !numero) return aviso('Marca las ventas y escribe el número de factura.');
+        try {
+          const n = await api.facturarVentas(numero, zEstado.querySelector('[name=fj_empresa]').value, zEstado.querySelector('[name=fj_fecha]').value, ids);
+          aviso(`Factura ${numero} puesta a ${n} ventas.`); recargar();
+        } catch (e) { aviso(e.message, 'error'); }
+      });
       zEstado.querySelector('#cerrar-estado').onclick = () => { estadoAbierto = null; zEstado.innerHTML = ''; };
       const pagosId = new Map(pagos.map((p) => [String(p.id), p]));
       zEstado.querySelector('tbody')?.addEventListener('click', (ev) => accionPago(ev, pagosId, (p) => editor?.editar(p), recargar));
@@ -134,6 +153,7 @@ export function pantallaCobranza(cont, pestanas) {
     try {
       const [clientes, cuentas, empresas] = await Promise.all([api.clientes(), api.cuentasBancarias().catch(() => []), api.empresasFactura()]);
       if (!vivo) return;
+      catalogos.empresas = empresas;
       filtrosDep.cuenta.insertAdjacentHTML('beforeend', cuentas.map((c) => `<option value="${c.id}">${esc(c.nombre)}</option>`).join(''));
       filtros.cliente.insertAdjacentHTML('beforeend', clientes.map((c) => `<option value="${c.id}">${esc(c.nombre)}</option>`).join(''));
       if (puede) editor = formularioPago(cont.querySelector('#zona-pago'), clientes, cuentas, empresas, recargar);
@@ -243,8 +263,18 @@ function formularioPago(zona, clientes, cuentas, empresas, alGuardar) {
               <td class="num"><input type="number" class="celda-num" name="aplicar" data-venta="${v.id}" data-factura="${f ? f.id : ''}" data-disponible="${disponible}" min="0" max="${disponible}" step="0.01" inputmode="decimal" value="${previo || ''}" aria-label="Aplicar a ${f ? `la factura ${esc(f.numero)}` : `la venta del ${fmt.fecha(v.fecha)}`}"></td>
             </tr>`).join('')}</tbody>
           </table></div>
-          <button type="button" class="boton boton-chico" id="btn-repartir">Repartir desde la más antigua</button>`;
+          <button type="button" class="boton boton-chico" id="btn-repartir">Repartir desde la más antigua</button>
+          ${(() => { const nums = [...new Set(pendientes.filter((p) => p.factura).map((p) => p.factura.numero))].filter((n) => pendientes.filter((p) => p.factura?.numero === n).length > 1);
+            return nums.length ? `<label class="en-linea">Pagar la factura completa<select id="pagar-factura"><option value="">Elige…</option>${nums.map((n) => `<option>${esc(n)}</option>`).join('')}</select></label>` : ''; })()}`;
         zVentas.querySelector('#btn-repartir').onclick = () => { manual = false; repartir(); };
+        zVentas.querySelector('#pagar-factura')?.addEventListener('change', (ev) => {   // una factura de varias ventas (p. ej. Surexport)
+          const n = ev.target.value; if (!n) return;
+          manual = true;
+          zVentas.querySelectorAll('[name=aplicar]').forEach((i, k) => { const p = pendientes[k]; i.value = p.factura?.numero === n ? redondo(p.disponible) : ''; });
+          form.monto.value = redondo(pendientes.filter((p) => p.factura?.numero === n).reduce((x, p) => x + p.disponible, 0));
+          if (!form.factura.value) form.factura.value = n;
+          resumen();
+        });
         if (!editando && !manual) repartir();
       }
       resumen();

@@ -310,3 +310,20 @@ td.notas-celda { white-space: normal; min-width: 200px; color: var(--texto-suave
 .campos-dia .cajas-conos, .campos-bodega .cajas-conos { display: flex; flex-wrap: nowrap; gap: 4px; }
 .campos-dia .cajas-conos input, .campos-bodega .cajas-conos input { flex: 1 1 0; min-width: 0; width: auto; }
 @media (max-width: 480px) { .campos-dia { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ---------- Compras y pagos ---------- */
+.celda-corta { width: 80px; }
+.apagado { opacity: .55; }
+.galeria-pagos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 12px; margin-top: 12px; }
+.pago-revision { display: flex; flex-direction: column; gap: 6px; border-left: 4px solid var(--borde); }
+.pago-revision.revisado { border-left-color: var(--serie-3); }
+.pago-revision.con-duda { border-left-color: #d03b3b; }
+.pago-revision .cifra { font-size: 1.3rem; font-weight: 700; margin: 0; font-variant-numeric: tabular-nums; }
+.pago-revision p { margin: 0; }
+.pago-revision small { display: block; color: var(--texto-suave); }
+.pago-revision textarea { width: 100%; }
+.fotos-pago { display: flex; gap: 6px; overflow-x: auto; }
+.fotos-pago img { height: 150px; width: auto; max-width: 100%; border-radius: 6px; object-fit: cover; display: block; }
+.fotos-pago .pdf, .fotos-pago .sin-foto { display: flex; align-items: center; justify-content: center; height: 150px; min-width: 110px; border: 1px dashed var(--borde);
+  border-radius: 6px; color: var(--texto-suave); font-size: .85rem; padding: 0 10px; }
+.compra-por-llegar h3 small { display: block; font-weight: 400; color: var(--texto-suave); }

@@ -71,6 +71,7 @@ export const api = {
   async actualizarCliente(id, campos) {
     return ok(await sb.from('clientes').update(campos).eq('id', id));
   },
+  async empresasFacturaRfc() { return ok(await sb.from('empresas_factura').select('id,nombre,rfc,activa').order('id')); },
   async empresasFactura() {
     return ok(await sb.from('empresas_factura').select('id,nombre').eq('activa', true).order('id'));
   },
@@ -460,6 +461,76 @@ export const api = {
   async eliminarConsumoAves(id) { return ok(await sb.rpc('eliminar_consumo_aves', { p_salida: id })); },
   async guardarGastoGranja(g, id) { return ok(await sb.rpc('guardar_gasto_granja', { p: g, p_id: id ?? null })); },
   async eliminarGastoGranja(id) { return ok(await sb.rpc('eliminar_gasto_granja', { p_id: id })); },
+
+  // Compras y pagos
+  async compras({ desde, hasta, proveedor } = {}) {
+    let q = sb.from('v_compras').select('*').order('fecha', { ascending: false }).order('id', { ascending: false }).limit(500);
+    if (desde) q = q.gte('fecha', desde);
+    if (hasta) q = q.lte('fecha', hasta);
+    if (proveedor) q = q.eq('proveedor_id', proveedor);
+    return ok(await q);
+  },
+  async comprasPorPagar() { return ok(await sb.from('v_compras').select('*').gt('saldo', 0.005).order('fecha')); },
+  async compraDetalle(id) {
+    const [renglones, facturas] = await Promise.all([
+      sb.from('compra_renglones').select('*').eq('compra_id', id).order('id'), sb.from('v_facturas_proveedor').select('*').eq('compra_id', id).order('id')]);
+    return { renglones: ok(renglones), facturas: ok(facturas) };
+  },
+  async proveedoresCompras() { return ok(await sb.from('proveedores').select('id,nombre,rfc').eq('activo', true).order('nombre')); },
+  async guardarCompra(compra, renglones, facturas, id) {
+    return ok(await sb.rpc('guardar_compra', { p_compra: compra, p_renglones: renglones, p_facturas: facturas ?? null, p_id: id ?? null }));
+  },
+  async eliminarCompra(id) { return ok(await sb.rpc('eliminar_compra', { p_id: id })); },
+  async comprasPorLlegar() { return ok(await sb.rpc('compras_por_llegar')); },
+  async recibirCompra(compra, fecha, renglones, notas) {
+    return ok(await sb.rpc('recibir_compra', { p_compra: compra, p_fecha: fecha, p_renglones: renglones, p_notas: notas || null }));
+  },
+  async llegadasPorPagar() { return ok(await sb.rpc('llegadas_por_pagar', { p_todas: false })); },
+  async egresos({ desde, hasta, cuenta } = {}) {
+    let q = sb.from('v_egresos').select('*').order('fecha', { ascending: false }).order('id', { ascending: false }).limit(500);
+    if (desde) q = q.gte('fecha', desde);
+    if (hasta) q = q.lte('fecha', hasta);
+    if (cuenta) q = q.eq('cuenta_id', cuenta);
+    return ok(await q);
+  },
+  async aplicacionesEgreso(id) { return ok(await sb.from('egreso_aplicaciones').select('*').eq('egreso_id', id)); },
+  async guardarEgreso(egreso, aplicaciones, id) { return ok(await sb.rpc('guardar_egreso', { p: egreso, p_aplicaciones: aplicaciones || [], p_id: id ?? null })); },
+  async eliminarEgreso(id) { return ok(await sb.rpc('eliminar_egreso', { p_id: id })); },
+  async fijarComprobantes(id, rutas) { return ok(await sb.rpc('fijar_comprobantes', { p_egreso: id, p_rutas: rutas })); },
+  async subirArchivo(bucket, carpeta, archivo) {
+    const limpio = archivo.name.normalize('NFD').replace(/[^\w.-]+/g, '_');
+    const ruta = `${carpeta}/${new Date().toISOString().slice(0, 10)}/${Date.now()}_${Math.random().toString(36).slice(2, 7)}_${limpio}`;
+    const { error } = await sb.storage.from(bucket).upload(ruta, archivo, { upsert: false, contentType: archivo.type || undefined });
+    if (error) throw new Error(`No se pudo subir ${archivo.name}: ${error.message}`);
+    return ruta;
+  },
+  async ligasArchivos(bucket, rutas) {
+    if (!rutas?.length) return [];
+    const { data, error } = await sb.storage.from(bucket).createSignedUrls(rutas, 1800);
+    if (error) throw new Error(error.message);
+    return data.map((d) => d.signedUrl);
+  },
+  async categoriasEgreso() { return ok(await sb.from('categorias_egreso').select('*').eq('activa', true).order('orden')); },
+  async familiares() { return ok(await sb.from('familiares').select('*').eq('activo', true).order('id')); },
+  async contratosProveedor() { return ok(await sb.from('v_contratos_proveedor').select('*').order('fecha', { ascending: false })); },
+  async guardarContratoProveedor(c, id) { return ok(await sb.rpc('guardar_contrato_proveedor', { p: c, p_id: id ?? null })); },
+  async saldosCuentas() { return ok(await sb.rpc('saldos_cuentas')); },
+  async movimientosCuenta(cuenta, desde, hasta) { return ok(await sb.rpc('movimientos_cuenta', { p_cuenta: cuenta, p_desde: desde || null, p_hasta: hasta || null })); },
+  async guardarTraspaso(t, id) { return ok(await sb.rpc('guardar_traspaso', { p: t, p_id: id ?? null })); },
+  async configurarCuenta(cuenta, saldo, fecha, empresa) {
+    return ok(await sb.rpc('configurar_cuenta', { p_cuenta: cuenta, p_saldo: saldo, p_fecha: fecha || null, p_empresa: empresa || null }));
+  },
+  async guardarRfcEmpresa(empresa, rfc) { return ok(await sb.rpc('guardar_rfc_empresa', { p_empresa: empresa, p_rfc: rfc })); },
+  async saldosFamilia(desde, hasta) { return ok(await sb.rpc('saldos_familia', { p_desde: desde || null, p_hasta: hasta || null })); },
+  async generalesPorProrratear(desde, hasta) { return ok(await sb.rpc('generales_por_prorratear', { p_desde: desde, p_hasta: hasta })); },
+  async soyRevisorPagos() { return ok(await sb.rpc('soy_revisor_pagos')); },
+  async egresosRevision(desde, hasta) { return ok(await sb.rpc('egresos_revision', { p_desde: desde, p_hasta: hasta })); },
+  async revisarEgreso(id, revisado, duda, comentario) {
+    return ok(await sb.rpc('revisar_egreso', { p_id: id, p_revisado: revisado, p_duda: duda, p_comentario: comentario || null }));
+  },
+  async facturarVentas(numero, empresa, fecha, ventas) {
+    return ok(await sb.rpc('facturar_ventas', { p_numero: numero, p_empresa: empresa || null, p_fecha: fecha || null, p_ventas: ventas }));
+  },
 
   // Actualización en vivo: llama a `cb` cuando cambia la tabla. Devuelve la función para dejar de escuchar.
   enVivo(tabla, cb) {

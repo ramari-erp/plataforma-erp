@@ -10,6 +10,7 @@ import { seccionCorte } from './almacen_corte.js';
 
 const SECCIONES = [
   { codigo: 'pedidos', nombre: 'Pedidos de granja', ver: () => sesion.puedeVer('almacen') || sesion.puedeVer('almacen_granja') },
+  { codigo: 'porllegar', nombre: 'Por llegar', ver: () => sesion.puedeVer('almacen') || sesion.puedeVer('almacen_granja') },
   { codigo: 'entradas', nombre: 'Entradas', ver: () => sesion.puedeVer('almacen') || sesion.puedeVer('almacen_granja') },
   { codigo: 'salidas', nombre: 'Salidas', ver: () => sesion.puedeVer('almacen') || sesion.puedeVer('almacen_granja') },
   { codigo: 'existencias', nombre: 'Existencias', ver: () => sesion.puedeVer('almacen') || sesion.puedeVer('almacen_granja') },
@@ -34,7 +35,7 @@ export function pantallaAlmacen(cont, seccion) {
   cargando(zona);
   cargarContexto().then((ctx) => {
     if (!vivo) return;
-    const f = { pedidos: seccionPedidos, entradas: seccionEntradas, salidas: seccionSalidas, existencias, corte: seccionCorte, cargos, articulos }[actual.codigo];
+    const f = { pedidos: seccionPedidos, porllegar: porLlegar, entradas: seccionEntradas, salidas: seccionSalidas, existencias, corte: seccionCorte, cargos, articulos }[actual.codigo];
     soltar = f(zona, ctx) || (() => {});
   }).catch((e) => errorEn(zona, e));
   return () => { vivo = false; soltar(); };
@@ -235,4 +236,44 @@ function actualizarInventario(zona, ctx, almacenId, existencias, alTerminar) {
   };
   pintar();
   zona.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// ---------- Por llegar: compras para el almacén que todavía no llegan (o llegó una parte) ----------
+function porLlegar(zona, ctx) {
+  let vivo = true;
+  zona.innerHTML = `<p class="nota">Lo que se compró para el almacén. Cuando llegue, escribe cuánto llegó y confirma: entra al inventario con su costo sin IVA.</p>
+    <div id="lista-por-llegar"></div>`;
+  const z = zona.querySelector('#lista-por-llegar');
+  const cargar = async () => {
+    cargando(z);
+    try {
+      const filas = await api.comprasPorLlegar();
+      if (!vivo) return;
+      const compras = [...new Map(filas.map((r) => [r.compra_id, r])).values()];
+      const puede = (alm) => ctx.almacenesCaptura.some((a) => a.id === alm);
+      z.innerHTML = compras.length ? compras.map((c) => {
+        const rs = filas.filter((r) => r.compra_id === c.compra_id);
+        return `<article class="tarjeta margen-arriba compra-por-llegar" data-compra="${c.compra_id}">
+          <h3>${esc(c.proveedor)} <small>Compra #${c.compra_id} · ${fmt.fecha(c.fecha)} · ${esc(c.almacen)}${c.facturas ? ` · Factura ${esc(c.facturas)}` : ''}</small></h3>
+          <p><span class="estado ${c.dias >= 7 ? 'estado-pendiente' : 'estado-parcial'}">${c.dias} días esperando</span></p>
+          <div class="tabla-scroll"><table class="tabla-captura"><thead><tr><th>Artículo</th><th class="num">Se compró</th><th class="num">Ya llegó</th><th class="num">Falta</th><th class="num">Llegó ahora</th></tr></thead>
+          <tbody>${rs.map((r) => `<tr><td>${esc(r.articulo)}</td><td class="num">${cant(r.cantidad, r.unidad)}</td><td class="num">${cant(r.recibida, r.unidad)}</td>
+            <td class="num">${cant(r.pendiente, r.unidad)}</td><td class="num">${puede(c.almacen_id) ? `<input type="number" class="celda-num" min="0" max="${r.pendiente}" step="any" data-renglon="${r.renglon_id}" value="${Number(r.pendiente)}" aria-label="Llegó de ${esc(r.articulo)}">` : '—'}</td></tr>`).join('')}</tbody></table></div>
+          ${puede(c.almacen_id) ? `<div class="en-linea margen-arriba"><label>Fecha<input type="date" name="fecha" value="${hoy()}" max="${hoy()}"></label>
+            <label>Notas<input name="notas" placeholder="Opcional"></label><button type="button" class="boton boton-primario" data-recibir>Confirmar lo que llegó</button></div>` : ''}</article>`;
+      }).join('') : '<p class="vacio">No hay compras pendientes de llegar.</p>';
+      z.querySelectorAll('[data-recibir]').forEach((b) => { b.onclick = async () => {
+        const art = b.closest('[data-compra]');
+        const renglones = [...art.querySelectorAll('[data-renglon]')].map((i) => ({ renglon_id: Number(i.dataset.renglon), cantidad: Number(i.value || 0) })).filter((r) => r.cantidad > 0);
+        if (!renglones.length) return aviso('Escribe cuánto llegó.');
+        b.disabled = true;
+        try {
+          await api.recibirCompra(Number(art.dataset.compra), art.querySelector('[name=fecha]').value, renglones, art.querySelector('[name=notas]').value);
+          aviso('Recibido: ya está en el inventario.'); cargar();
+        } catch (e) { aviso(e.message, 'error'); b.disabled = false; }
+      }; });
+    } catch (e) { if (vivo) errorEn(z, e); }
+  };
+  cargar();
+  return () => { vivo = false; };
 }

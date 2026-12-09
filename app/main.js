@@ -8,6 +8,7 @@ import { pantallaGranjas } from './granjas.js';
 import { pantallaVentas } from './ventas.js';
 import { pantallaAlmacen } from './almacen.js';
 import { pantallaAves } from './aves.js';
+import { pantallaCompras } from './compras.js';
 import { sesion } from './sesion.js';
 
 // Todos los módulos del plan. `listo` = ya construido; los demás muestran qué vendrá.
@@ -16,7 +17,7 @@ const MODULOS = [
   { codigo: 'planta',   nombre: 'Planta de alimentos', listo: true },
   { codigo: 'granjas',  nombre: 'Granjas',             listo: true },
   { codigo: 'ventas',   nombre: 'Ventas',              listo: true },
-  { codigo: 'compras',  nombre: 'Compras',             fase: 2, contenido: 'Compras y pagos: proveedor, factura, pagado, anticipo y saldo.' },
+  { codigo: 'compras',  nombre: 'Compras y pagos',     listo: true },
   { codigo: 'cerdos',   nombre: 'Cerdos',              fase: 3, contenido: 'Resumen del año, sitio 1, sitio 2, sitio 3, reemplazos y gestaciones; inventario por caseta, tolvas y ventas.' },
   { codigo: 'aves',     nombre: 'Aves',                listo: true },
   { codigo: 'almacen',  nombre: 'Almacén',             listo: true },
@@ -78,6 +79,7 @@ function permitido(m) {
   if (m.codigo === 'inicio') return true;
   if (m.codigo === 'ventas') return sesion.veVentas();
   if (m.codigo === 'almacen') return sesion.puedeVer('almacen') || sesion.puedeVer('almacen_granja');
+  if (m.codigo === 'compras') return sesion.puedeVer('compras') || (perfil.modulos || []).includes('revision_pagos');
   if (!m.listo) return ['administrador', 'director'].includes(perfil.rol);
   return sesion.puedeVer(m.codigo);
 }
@@ -129,6 +131,7 @@ function navegar() {
   else if (mod.codigo === 'granjas') limpiarPantalla = pantallaGranjas(cont, seccion);
   else if (mod.codigo === 'ventas') limpiarPantalla = pantallaVentas(cont, seccion);
   else if (mod.codigo === 'almacen') limpiarPantalla = pantallaAlmacen(cont, seccion);
+  else if (mod.codigo === 'compras') limpiarPantalla = pantallaCompras(cont, seccion);
   else if (mod.codigo === 'aves') limpiarPantalla = pantallaAves(cont, (seccion || '').split('?')[0]);
   else {
     cont.innerHTML = `

@@ -113,6 +113,22 @@ Todo en español: tablas, columnas, interfaz y mensajes.
   (`lecturas_tolvas.tolva_id`, kg = % × `tolvas.capacidad_kg` en `guardar_lecturas_tolvas`; vacío borra; al capturar por tolva se
   quitan las del día sin tolva).
   Datos del chat de WhatsApp: `scripts/leer_chat_aves.py` + `scripts/generar_aves_chat.py` → datos/0006 (el chat no se sube al repo).
+- Compras y pagos (0037; compras.js, compras_formulario.js, compras_pagos.js, compras_cuentas.js, cfdi.js; permiso 'compras'):
+  `compras` + `compra_renglones` (precio SIN IVA, `lleva_iva` por renglón 16 %; moneda MXN/USD con tipo de cambio; destino almacen |
+  planta | granja (+área, sin área = general de la granja; `lote_id` = pollita de una parvada) | general; `entrega`; `contrato_id`);
+  totales en `guardar_compra()` (proveedor por id o nombre/RFC con `proveedor_de()`, artículos nuevos `revisado = false`, facturas).
+  `facturas_proveedor` (serie, folio, UUID único, XML/PDF en bucket 'facturas'; cfdi.js lee el XML del SAT en el navegador).
+  Almacén: destino almacén queda "por llegar"; `recibir_compra()` (parcial) crea `entradas_alm.compra_id` a costo sin IVA en pesos;
+  pestaña Almacén → Por llegar (`compras_por_llegar()`). `egresos` + `egreso_aplicaciones` (a compra, a llegada de MP o a contrato;
+  lo no aplicado necesita `categoria_egreso_id`; misma moneda que la cuenta); `llegadas_por_pagar()` = MP en bodega sin pagar.
+  `contratos_proveedor` (anticipos + compras del contrato). `traspasos`; `cuentas_bancarias.saldo_inicial/fecha_saldo`;
+  `movimientos_cuenta()` / `saldos_cuentas()` (ventas contado, anticipos, cobros, egresos, traspasos). `familiares` (hermanos) +
+  categoría Familia (sin hermano = se reparte igual) → `saldos_familia()`. `generales_por_prorratear()`. Revisión del dueño:
+  permiso EXPLÍCITO 'revision_pagos' (`soy_revisor_pagos()`, ni el admin lo tiene por omisión), `revisar_egreso()`, comprobantes en
+  bucket 'comprobantes'; un pago revisado solo lo cambia el admin. Compras/egresos con granja entran a `entradas_granja` y
+  `costo_crianza` (pollita = compras con `lote_id`, si no `parvadas.costo_compra`). Categorías provisionales hasta el catálogo de cuentas.
+  Berries (0038): `facturar_ventas(numero, empresa, fecha, ventas[])` = una factura para varias ventas (cada venta guarda su parte);
+  Cobranza → estado de cuenta "Una factura para varias ventas" y en el pago "Pagar la factura completa".
 - Almacenes de planta (`grupos_almacen`): Sorgo (zona roja 4,800 t + 10 t tolvas) y Maíz (zona amarilla 1,350 t + 10 t) separados (0023).
 - Materias primas nuevas: `crear_materia_prima()` (capturista de planta) las deja `revisada = false`; el
   administrador las revisa en Planta → Materias primas. Duplicados por `nombre_normalizado()` (sin acentos).

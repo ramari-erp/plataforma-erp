@@ -1,0 +1,230 @@
+// Compras → formulario de compra: XML del SAT, proveedor, razón social, destino, renglones con IVA, facturas y pago.
+import { api } from './api.js';
+import { esc, fmt, hoy, aviso } from './ui.js';
+import { normalizar } from './materias.js';
+import { leerCfdi } from './cfdi.js';
+import { AREAS } from './almacen_comun.js';
+import { RUBROS, DESTINOS, FORMAS } from './compras.js';
+
+const radios = (nombre, lista, valor) => lista.map(([v, n]) => `<label><input type="radio" name="${nombre}" value="${v}" ${v === valor ? 'checked' : ''}> ${esc(n)}</label>`).join('');
+const opciones = (lista, valor, vacio = '') => `${vacio ? `<option value="">${esc(vacio)}</option>` : ''}${lista.map(([v, n]) => `<option value="${esc(v)}" ${String(v) === String(valor ?? '') ? 'selected' : ''}>${esc(n)}</option>`).join('')}`;
+
+// ctx: catálogos (proveedores, empresas, cuentas, almacenes, granjas, articulos, contratos, parvadas). compra: para editar.
+export function formularioCompra(zona, ctx, { compra = null, detalle = null, alGuardar = () => {} } = {}) {
+  const recibida = (detalle?.renglones || []).some((r) => Number(r.cantidad_recibida) > 0);
+  let facturas = (detalle?.facturas || []).map((f) => ({ ...f }));
+  const c = compra || { fecha: hoy(), moneda: 'MXN', destino: 'almacen', forma_pago: 'credito', entrega: 'llego',
+    almacen_id: ctx.almacenes.find((a) => !a.granja_id)?.id };
+  zona.innerHTML = `<form class="formulario tarjeta" id="form-compra">
+    <div class="encabezado-seccion"><h2>${compra ? `Compra #${compra.id}` : 'Nueva compra'}</h2>
+      <label class="boton boton-chico">Leer XML de la factura<input type="file" accept=".xml,text/xml,application/xml" data-xml hidden></label></div>
+    <p class="nota">Con el XML del SAT se llenan solos el proveedor, la razón social, los conceptos, el IVA y el total. Pídeselo siempre al proveedor.</p>
+    <div class="rejilla">
+      <label>Fecha<input type="date" name="fecha" value="${c.fecha}" max="${hoy()}" required></label>
+      <label class="ancho2">Proveedor<input name="proveedor" list="dl-proveedores" value="${esc(c.proveedor || '')}" required placeholder="Escribe o elige; si es nuevo se da de alta"></label>
+      <label>RFC del proveedor<input name="proveedor_rfc" value="${esc(c.proveedor_rfc || '')}" maxlength="13"></label>
+      <label>Razón social que compra<select name="empresa_factura_id">${opciones(ctx.empresas.map((e) => [e.id, e.nombre]), c.empresa_factura_id, 'Elige…')}</select></label>
+      <label>Moneda<select name="moneda">${opciones([['MXN', 'Pesos'], ['USD', 'Dólares']], c.moneda)}</select></label>
+      <label class="solo-usd">Tipo de cambio<input type="number" name="tipo_cambio" step="0.0001" min="0" value="${c.tipo_cambio ?? ''}"></label>
+    </div>
+    <datalist id="dl-proveedores">${ctx.proveedores.map((p) => `<option value="${esc(p.nombre)}">`).join('')}</datalist>
+    <fieldset class="margen-arriba"><legend>¿A dónde va?</legend>
+      <div class="selector-modo">${DESTINOS.map(([v, n]) => `<label><input type="radio" name="destino" value="${v}" ${c.destino === v ? 'checked' : ''} ${recibida ? 'disabled' : ''}> ${n}</label>`).join('')}</div>
+      <div class="rejilla">
+        <label class="d-almacen">Almacén<select name="almacen_id">${opciones(ctx.almacenes.map((a) => [a.id, a.nombre]), c.almacen_id)}</select></label>
+        <label class="d-granja">Granja<select name="granja_id">${opciones(ctx.granjas.map((g) => [g.id, g.nombre]), c.granja_id, 'Elige…')}</select></label>
+        <label class="d-granja">Área<select name="area">${opciones(AREAS, c.area || '')}</select></label>
+        <label class="d-granja d-pollita">Pollita para la parvada<select name="lote_id">${opciones(ctx.parvadas.map((p) => [p.lote_id, `${p.codigo} (${p.granja || ''})`]), c.lote_id, 'No es pollita')}</select></label>
+        <label class="ancho2">Contrato<select name="contrato_id">${opciones(ctx.contratos.filter((k) => !k.cerrado || k.id === c.contrato_id).map((k) => [k.id, `${k.proveedor} · ${k.descripcion}`]), c.contrato_id, 'Sin contrato')}</select></label>
+      </div>
+      <p class="nota d-almacen">El almacén la verá en "Por llegar" y la confirma al recibirla; ahí entra al inventario con su costo sin IVA.</p>
+      <div class="selector-modo d-llega"><span>¿Ya llegó?</span>
+        ${radios('entrega', [['llego', 'Sí, ya llegó'], ['por_llegar', 'Todavía no'], ['no_aplica', 'Es un servicio']], c.entrega === 'parcial' ? 'llego' : c.entrega)}</div>
+    </fieldset>
+    <h3>Qué se compró <small>precio sin IVA</small></h3>
+    ${recibida ? '<p class="caja caja-info">El almacén ya recibió parte de esta compra: sus artículos ya no se cambian aquí.</p>' : ''}
+    <datalist id="dl-articulos-compra">${ctx.articulos.map((a) => `<option value="${esc(a.nombre)}">`).join('')}</datalist>
+    <div class="tabla-scroll"><table class="tabla-captura" id="renglones-compra"><thead><tr><th>Concepto o artículo</th><th class="no-almacen">Rubro</th>
+      <th class="num">Cantidad</th><th>Unidad</th><th class="num">Precio</th><th>IVA 16 %</th><th class="num">Importe</th><th></th></tr></thead><tbody></tbody>
+      <tfoot><tr><td colspan="8" class="num" id="totales-compra"></td></tr></tfoot></table></div>
+    ${recibida ? '' : '<button type="button" class="boton boton-chico" data-mas>+ Otro renglón</button>'}
+    <h3>Facturas</h3>
+    <div id="facturas-compra"></div>
+    <div class="en-linea"><button type="button" class="boton boton-chico" data-mas-factura>+ Factura sin XML</button>
+      <label class="boton boton-chico">PDF de la factura<input type="file" accept="application/pdf,image/*" data-pdf hidden></label></div>
+    ${compra ? '' : `<fieldset class="margen-arriba"><legend>¿Ya se pagó?</legend>
+      <div class="selector-modo">${radios('pago', [['credito', 'A crédito (se paga después)'], ['contado', 'Ya se pagó completa'], ['parcial', 'Se pagó una parte']], 'credito')}</div>
+      <div class="rejilla d-pago">
+        <label>De qué cuenta salió<select name="cuenta_id">${opciones(ctx.cuentas.map((k) => [k.id, `${k.nombre}${k.moneda === 'USD' ? ' (USD)' : ''}`]), '', 'Elige…')}</select></label>
+        <label>Forma<select name="forma">${opciones(FORMAS, 'transferencia')}</select></label>
+        <label>Monto pagado<input type="number" name="monto_pago" step="0.01" min="0"></label>
+        <label>Referencia<input name="referencia" placeholder="Folio de transferencia, cheque…"></label>
+        <label class="ancho2">Foto de la nota o comprobante<input type="file" name="comprobantes" accept="image/*,application/pdf" multiple></label>
+      </div></fieldset>`}
+    <label class="ancho-total margen-arriba">Notas<input name="notas" value="${esc(c.notas || '')}"></label>
+    <div class="margen-arriba"><button class="boton boton-primario" type="submit">${compra ? 'Guardar cambios' : 'Registrar compra'}</button>
+      ${compra ? '<button class="boton" type="button" data-cancelar>Cancelar</button>' : ''}</div>
+  </form>`;
+  const f = zona.querySelector('form'), cuerpo = f.querySelector('#renglones-compra tbody');
+  const destino = () => f.querySelector('[name=destino]:checked')?.value;
+  const fila = (r = {}) => `<tr>
+    <td><input name="concepto" list="${destino() === 'almacen' ? 'dl-articulos-compra' : ''}" value="${esc(r.concepto || '')}" aria-label="Concepto" ${recibida ? 'disabled' : ''}></td>
+    <td class="no-almacen"><select name="rubro" aria-label="Rubro" ${recibida ? 'disabled' : ''}>${opciones(RUBROS.map((x) => [x, x[0].toUpperCase() + x.slice(1)]), r.rubro, 'Rubro…')}</select></td>
+    <td class="num"><input type="number" class="celda-num" name="cantidad" min="0" step="any" value="${r.cantidad ?? ''}" aria-label="Cantidad" ${recibida ? 'disabled' : ''}></td>
+    <td><input name="unidad" class="celda-corta" value="${esc(r.unidad || '')}" aria-label="Unidad" ${recibida ? 'disabled' : ''}></td>
+    <td class="num"><input type="number" class="celda-num" name="precio" min="0" step="any" value="${r.precio ?? ''}" aria-label="Precio sin IVA" ${recibida ? 'disabled' : ''}></td>
+    <td><label class="casilla"><input type="checkbox" name="lleva_iva" ${r.lleva_iva === false ? '' : 'checked'} ${recibida ? 'disabled' : ''}> IVA</label></td>
+    <td class="num importe">—</td>
+    <td>${recibida ? '' : '<button type="button" class="boton boton-chico" data-quitar>Quitar</button>'}</td></tr>`;
+  const llenar = (rs) => { cuerpo.innerHTML = (rs.length ? rs : [{}, {}]).map(fila).join(''); };
+  llenar(detalle?.renglones?.map((r) => ({ ...r, concepto: r.concepto })) || []);
+
+  const leerRenglones = () => [...cuerpo.querySelectorAll('tr')].map((tr) => {
+    const v = (n) => tr.querySelector(`[name=${n}]`);
+    return { concepto: v('concepto').value.trim(), rubro: v('rubro').value, cantidad: Number(v('cantidad').value || 0), unidad: v('unidad').value.trim(),
+      precio: Number(v('precio').value || 0), lleva_iva: v('lleva_iva').checked };
+  }).filter((r) => r.concepto || r.cantidad);
+  const totales = () => {
+    let sub = 0, iva = 0;
+    cuerpo.querySelectorAll('tr').forEach((tr) => {
+      const imp = Number(tr.querySelector('[name=cantidad]').value || 0) * Number(tr.querySelector('[name=precio]').value || 0);
+      tr.querySelector('.importe').textContent = imp ? fmt.dinero(imp) : '—';
+      sub += imp; if (tr.querySelector('[name=lleva_iva]').checked) iva += imp * 0.16;
+    });
+    f.querySelector('#totales-compra').innerHTML = `Subtotal ${fmt.dinero(sub)} · IVA ${fmt.dinero(iva)} · <b>Total ${fmt.dinero(sub + iva)} ${f.moneda.value}</b>`;
+    const xmlTotal = facturas.reduce((s, x) => s + Number(x.total || 0), 0);
+    const aviso2 = facturas.length && xmlTotal && Math.abs(xmlTotal - (sub + iva)) > 1 ? ` <span class="dif-menos">· las facturas suman ${fmt.dinero(xmlTotal)}</span>` : '';
+    f.querySelector('#totales-compra').innerHTML += aviso2;
+    return { sub, iva, total: sub + iva };
+  };
+  const pintarFacturas = () => {
+    f.querySelector('#facturas-compra').innerHTML = facturas.length ? `<div class="tabla-scroll"><table class="tabla-captura"><thead><tr><th>Serie</th><th>Folio</th><th>UUID</th><th class="num">Total</th><th>Archivos</th><th></th></tr></thead>
+      <tbody>${facturas.map((x, i) => `<tr data-i="${i}"><td><input name="f_serie" class="celda-corta" value="${esc(x.serie || '')}" aria-label="Serie"></td>
+        <td><input name="f_folio" class="celda-corta" value="${esc(x.folio || '')}" aria-label="Folio"></td><td><small>${esc(x.uuid || '—')}</small></td>
+        <td class="num"><input type="number" class="celda-num" name="f_total" step="0.01" value="${x.total ?? ''}" aria-label="Total de la factura"></td>
+        <td>${x.xml_ruta || x._xml ? '<span class="estado estado-pagada">XML</span>' : ''} ${x.pdf_ruta || x._pdf ? '<span class="estado estado-pagada">PDF</span>' : ''}</td>
+        <td><button type="button" class="boton boton-chico" data-quitar-factura="${i}">Quitar</button></td></tr>`).join('')}</tbody></table></div>`
+      : '<p class="nota">Sin factura todavía (se puede agregar después).</p>';
+  };
+  const visibles = () => {
+    const d = destino();
+    f.querySelectorAll('.d-almacen').forEach((e) => e.classList.toggle('oculto', d !== 'almacen'));
+    f.querySelectorAll('.d-granja').forEach((e) => e.classList.toggle('oculto', d !== 'granja'));
+    f.querySelectorAll('.d-pollita').forEach((e) => e.classList.toggle('oculto', d !== 'granja' || f.area.value !== 'aves' || !ctx.parvadas.length));
+    f.querySelectorAll('.d-llega').forEach((e) => e.classList.toggle('oculto', d === 'almacen'));
+    f.querySelectorAll('.no-almacen').forEach((e) => e.classList.toggle('oculto', d === 'almacen'));
+    f.querySelectorAll('.solo-usd').forEach((e) => e.classList.toggle('oculto', f.moneda.value !== 'USD'));
+    cuerpo.querySelectorAll('[name=concepto]').forEach((i) => i.setAttribute('list', d === 'almacen' ? 'dl-articulos-compra' : ''));
+    const pago = f.querySelector('[name=pago]:checked')?.value;
+    f.querySelectorAll('.d-pago').forEach((e) => e.classList.toggle('oculto', !pago || pago === 'credito'));
+  };
+  pintarFacturas(); visibles(); totales();
+  f.addEventListener('input', totales);
+  f.addEventListener('change', (ev) => { visibles(); totales(); if (ev.target.name === 'pago' && ev.target.value === 'contado') f.monto_pago.value = totales().total.toFixed(2); });
+  f.addEventListener('click', (ev) => {
+    if (ev.target.closest('[data-mas]')) cuerpo.insertAdjacentHTML('beforeend', fila());
+    if (ev.target.closest('[data-quitar]')) { ev.target.closest('tr').remove(); if (!cuerpo.children.length) llenar([]); totales(); }
+    if (ev.target.closest('[data-mas-factura]')) { guardarCamposFacturas(); facturas.push({}); pintarFacturas(); }
+    const q = ev.target.closest('[data-quitar-factura]');
+    if (q) { guardarCamposFacturas(); facturas.splice(Number(q.dataset.quitarFactura), 1); pintarFacturas(); totales(); }
+    if (ev.target.closest('[data-cancelar]')) alGuardar(null);
+  });
+  const guardarCamposFacturas = () => f.querySelectorAll('#facturas-compra tr[data-i]').forEach((tr) => {
+    const x = facturas[Number(tr.dataset.i)];
+    x.serie = tr.querySelector('[name=f_serie]').value.trim(); x.folio = tr.querySelector('[name=f_folio]').value.trim();
+    x.total = tr.querySelector('[name=f_total]').value === '' ? null : Number(tr.querySelector('[name=f_total]').value);
+  });
+
+  // XML: llena todo
+  f.querySelector('[data-xml]').addEventListener('change', async (ev) => {
+    const archivo = ev.target.files[0]; if (!archivo) return;
+    try {
+      const x = leerCfdi(await archivo.text());
+      if (x.tipo && x.tipo !== 'I') aviso(`Ojo: el XML es tipo ${x.tipo} (no es factura de ingreso).`);
+      guardarCamposFacturas();
+      if (x.uuid && facturas.some((y) => y.uuid === x.uuid)) return aviso('Esa factura ya está en la compra.');
+      facturas.push({ serie: x.serie, folio: x.folio, uuid: x.uuid, fecha: x.fecha, subtotal: x.subtotal, iva: x.iva, total: x.total, _xml: archivo });
+      const prov = ctx.proveedores.find((p) => p.rfc && p.rfc.toUpperCase() === (x.emisor.rfc || '').toUpperCase())
+        || ctx.proveedores.find((p) => normalizar(p.nombre) === normalizar(x.emisor.nombre || ''));
+      f.proveedor.value = prov ? prov.nombre : (x.emisor.nombre || '');
+      f.proveedor_rfc.value = x.emisor.rfc || '';
+      const emp = ctx.empresas.find((e) => e.rfc && e.rfc.toUpperCase() === (x.receptor.rfc || '').toUpperCase())
+        || ctx.empresas.find((e) => normalizar(e.nombre) === normalizar(x.receptor.nombre || ''));
+      if (emp) f.empresa_factura_id.value = emp.id;
+      else aviso(`La factura viene a nombre de ${x.receptor.nombre || x.receptor.rfc}: elige la razón social (y agrega su RFC en Cuentas).`);
+      f.moneda.value = x.moneda; if (x.tipo_cambio) f.tipo_cambio.value = x.tipo_cambio;
+      if (x.fecha) f.fecha.value = x.fecha;
+      if (!recibida && leerRenglones().length === 0) {
+        llenar(x.conceptos.map((k) => {
+          const art = ctx.articulos.find((a) => normalizar(a.nombre) === normalizar(k.descripcion));
+          return { concepto: art ? art.nombre : k.descripcion, cantidad: k.cantidad, unidad: k.unidad, precio: k.precio, lleva_iva: k.lleva_iva };
+        }));
+      }
+      pintarFacturas(); visibles(); totales();
+      aviso(`XML leído: ${x.emisor.nombre} · ${fmt.dinero(x.total)} ${x.moneda}.`);
+    } catch (e) { aviso(e.message, 'error'); }
+    ev.target.value = '';
+  });
+  f.querySelector('[data-pdf]').addEventListener('change', (ev) => {
+    const archivo = ev.target.files[0]; if (!archivo) return;
+    guardarCamposFacturas();
+    const sinPdf = facturas.find((x) => !x.pdf_ruta && !x._pdf);
+    if (sinPdf) sinPdf._pdf = archivo; else facturas.push({ _pdf: archivo });
+    pintarFacturas(); ev.target.value = '';
+  });
+
+  f.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    guardarCamposFacturas();
+    const boton = f.querySelector('button[type=submit]');
+    try {
+      const d = destino();
+      const renglones = recibida ? null : leerRenglones().map((r) => {
+        const art = d === 'almacen' ? ctx.articulos.find((a) => normalizar(a.nombre) === normalizar(r.concepto)) : null;
+        if (!r.cantidad || r.cantidad <= 0) throw new Error(`Escribe la cantidad de "${r.concepto || 'un renglón'}".`);
+        if (!r.concepto) throw new Error('A un renglón le falta el concepto.');
+        if (d !== 'almacen' && !r.rubro) throw new Error(`Elige el rubro de "${r.concepto}".`);
+        return { ...r, articulo_id: art?.id ?? null, articulo_nuevo: d === 'almacen' && !art ? r.concepto : null };
+      });
+      if (renglones && !renglones.length) throw new Error('Agrega lo que se compró.');
+      if (!f.empresa_factura_id.value) throw new Error('Elige la razón social que compra.');
+      const nuevos = renglones?.filter((r) => r.articulo_nuevo) || [];
+      if (nuevos.length && !f.dataset.confirmadoNuevos) {
+        f.dataset.confirmadoNuevos = '1';
+        throw new Error(`No están en el catálogo del almacén: ${nuevos.map((r) => r.concepto).join(', ')}. Se darán de alta para revisión; vuelve a guardar para confirmar.`);
+      }
+      const pago = f.querySelector('[name=pago]:checked')?.value || 'credito';
+      if (!compra && pago !== 'credito') {
+        if (!f.cuenta_id.value) throw new Error('Elige la cuenta de la que salió el pago.');
+        if (!(Number(f.monto_pago.value) > 0)) throw new Error('Escribe cuánto se pagó.');
+      }
+      boton.disabled = true;
+      for (const x of facturas) {
+        if (x._xml) { x.xml_ruta = await api.subirArchivo('facturas', 'compras', x._xml); delete x._xml; }
+        if (x._pdf) { x.pdf_ruta = await api.subirArchivo('facturas', 'compras', x._pdf); delete x._pdf; }
+      }
+      const prov = ctx.proveedores.find((p) => normalizar(p.nombre) === normalizar(f.proveedor.value));
+      const datos = { fecha: f.fecha.value, proveedor_id: prov?.id ?? null, proveedor_nombre: f.proveedor.value, proveedor_rfc: f.proveedor_rfc.value,
+        empresa_factura_id: f.empresa_factura_id.value, moneda: f.moneda.value, tipo_cambio: f.tipo_cambio.value, destino: d,
+        almacen_id: f.almacen_id.value, granja_id: f.granja_id.value, area: f.area.value, lote_id: d === 'granja' && f.area.value === 'aves' ? f.lote_id.value : '',
+        contrato_id: f.contrato_id.value, forma_pago: !compra && pago === 'contado' ? 'contado' : compra?.forma_pago || 'credito',
+        entrega: f.querySelector('[name=entrega]:checked')?.value || 'llego', notas: f.notas.value };
+      const facs = facturas.filter((x) => x.folio || x.uuid).map(({ id, serie, folio, uuid, fecha, subtotal, iva, total, xml_ruta, pdf_ruta }) =>
+        ({ id, serie, folio, uuid, fecha, subtotal, iva, total, xml_ruta, pdf_ruta }));
+      if (facturas.some((x) => !x.folio && !x.uuid && (x.xml_ruta || x.pdf_ruta))) throw new Error('A una factura le falta el folio.');
+      const id = await api.guardarCompra(datos, renglones, facs, compra?.id);
+      if (!compra && pago !== 'credito') {
+        const egreso = await api.guardarEgreso({ fecha: f.fecha.value, cuenta_id: f.cuenta_id.value, monto: f.monto_pago.value, forma: f.forma.value,
+          referencia: f.referencia.value, proveedor_nombre: f.proveedor.value }, [{ compra_id: id, monto: Number(f.monto_pago.value) }]);
+        const archivos = [...(f.comprobantes.files || [])];
+        if (archivos.length) {
+          const rutas = [];
+          for (const a of archivos) rutas.push(await api.subirArchivo('comprobantes', 'pagos', a));
+          await api.fijarComprobantes(egreso, rutas);
+        }
+      }
+      aviso(compra ? 'Compra guardada.' : `Compra #${id} registrada.`);
+      alGuardar(id);
+    } catch (e) { aviso(e.message, 'error'); boton.disabled = false; }
+  });
+}

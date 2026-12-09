@@ -82,9 +82,12 @@
 44. Repite con `supabase/datos/0007_pesos_estandar_aves.sql` (peso corporal y semanas de crianza de las curvas). Repetible.
 45. Repite con `supabase/migrations/0035_editar_parvada.sql` (Aves → Parvadas → "Editar datos", solo administrador). Repetible.
 46. Repite con `supabase/migrations/0036_lectura_por_tolva.sql` (registro diario: % de capacidad de cada tolva).
-47. Revisa en **Table Editor** que existan las tablas `granjas`, `materias_primas`, `formulas`.
+47. Repite con `supabase/migrations/0037_compras_pagos.sql` (Compras y pagos: compras con IVA y XML, pagos y egresos, materia prima
+    en bodega sin pagar, contratos, saldo de cuentas, familia, generales por prorratear, revisión del dueño, "Por llegar" en almacén).
+48. Repite con `supabase/migrations/0038_factura_varias_ventas.sql` (una factura para varias ventas, p. ej. Surexport).
+49. Revisa en **Table Editor** que existan las tablas `granjas`, `materias_primas`, `formulas`.
 
-Siempre en ese orden: 0001 → 0002 → seed → 0003 → 0004 → 0005 → 0006 → 0007 → 0008 → 0009 → 0010 → 0011 → 0012 → datos/0001 → 0013 → 0014 → datos/0002 → 0015 → 0016 → 0017 → 0018 → 0019 → 0020 → 0021 → 0022 → 0023 → 0024 → 0025 → 0026 → 0027 → 0028 → datos/0003 → 0029 → 0030 → 0031 → 0032 → datos/0004 → 0033 → datos/0005 → 0034 → datos/0006 → datos/0007 → 0035 → 0036.
+Siempre en ese orden: 0001 → 0002 → seed → 0003 → 0004 → 0005 → 0006 → 0007 → 0008 → 0009 → 0010 → 0011 → 0012 → datos/0001 → 0013 → 0014 → datos/0002 → 0015 → 0016 → 0017 → 0018 → 0019 → 0020 → 0021 → 0022 → 0023 → 0024 → 0025 → 0026 → 0027 → 0028 → datos/0003 → 0029 → 0030 → 0031 → 0032 → datos/0004 → 0033 → datos/0005 → 0034 → datos/0006 → datos/0007 → 0035 → 0036 → 0037 → 0038.
 Si un archivo marca "already exists", ese archivo ya se había ejecutado: pasa al siguiente. Si una ejecución marca error, no sigas con la siguiente: copia el mensaje y compártelo.
 
 ## Qué queda cargado
