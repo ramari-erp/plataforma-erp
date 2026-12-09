@@ -91,9 +91,11 @@
     banco con banco, número o CLABE, razón social y moneda).
 51. Repite con `supabase/datos/0008_precios_y_proveedores.sql` (408 proveedores del reporte de compras de CONTPAQi y el precio de
     los artículos del almacén que no tenían costo; solo llena costos vacíos). Repetible.
-52. Revisa en **Table Editor** que existan las tablas `granjas`, `materias_primas`, `formulas`.
+52. Repite con `supabase/migrations/0041_clabe_cuentas.sql` (CLABE de cada cuenta).
+53. Repite con `supabase/datos/0009_cuentas_bancarias.sql` (las 9 cuentas de banco de las tres razones sociales). Repetible.
+54. Revisa en **Table Editor** que existan las tablas `granjas`, `materias_primas`, `formulas`.
 
-Siempre en ese orden: 0001 → 0002 → seed → 0003 → 0004 → 0005 → 0006 → 0007 → 0008 → 0009 → 0010 → 0011 → 0012 → datos/0001 → 0013 → 0014 → datos/0002 → 0015 → 0016 → 0017 → 0018 → 0019 → 0020 → 0021 → 0022 → 0023 → 0024 → 0025 → 0026 → 0027 → 0028 → datos/0003 → 0029 → 0030 → 0031 → 0032 → datos/0004 → 0033 → datos/0005 → 0034 → datos/0006 → datos/0007 → 0035 → 0036 → 0037 → 0038 → 0039 → 0040 → datos/0008.
+Siempre en ese orden: 0001 → 0002 → seed → 0003 → 0004 → 0005 → 0006 → 0007 → 0008 → 0009 → 0010 → 0011 → 0012 → datos/0001 → 0013 → 0014 → datos/0002 → 0015 → 0016 → 0017 → 0018 → 0019 → 0020 → 0021 → 0022 → 0023 → 0024 → 0025 → 0026 → 0027 → 0028 → datos/0003 → 0029 → 0030 → 0031 → 0032 → datos/0004 → 0033 → datos/0005 → 0034 → datos/0006 → datos/0007 → 0035 → 0036 → 0037 → 0038 → 0039 → 0040 → datos/0008 → 0041 → datos/0009.
 Si un archivo marca "already exists", ese archivo ya se había ejecutado: pasa al siguiente. Si una ejecución marca error, no sigas con la siguiente: copia el mensaje y compártelo.
 
 ## Qué queda cargado

@@ -2,7 +2,7 @@
 -- base_completa.sql — GENERADO por scripts/juntar_base.sh; no editar a mano.
 -- Instala la base completa en un proyecto de Supabase NUEVO (vacío), en un solo paso.
 -- En la base que ya está en uso NO se corre: ahí se siguen corriendo solo las migraciones nuevas.
--- Contiene, en orden: 49 archivos.
+-- Contiene, en orden: 51 archivos.
 -- =====================================================================
 
 -- >>>>>>>>>> migrations/0001_base.sql
@@ -10914,3 +10914,84 @@ update articulos set piezas_por_paquete = 100 where codigo = 'AL0121' and piezas
 
 select sincronizar_alm('inicial', a.id) from almacenes a
 where exists (select 1 from inventario_inicial_alm i where i.almacen_id = a.id);
+
+-- >>>>>>>>>> migrations/0041_clabe_cuentas.sql
+-- 0041: CLABE interbancaria de cada cuenta (además del número de cuenta). 18 dígitos, única.
+alter table cuentas_bancarias add column if not exists clabe text;
+create unique index if not exists cuentas_bancarias_clabe on cuentas_bancarias (clabe) where clabe is not null;
+
+-- guardar_cuenta_bancaria: igual que 0040 + clabe (si no viene, se conserva).
+create or replace function guardar_cuenta_bancaria(p jsonb, p_id bigint default null) returns bigint
+language plpgsql security definer set search_path = public as $$
+declare v_id bigint := p_id; v_c cuentas_bancarias; v_tipo text := coalesce(nullif(p->>'tipo', ''), 'banco');
+        v_banco text := upper(nullif(trim(p->>'banco'), '')); v_num text := nullif(regexp_replace(coalesce(p->>'numero', ''), '\s+', '', 'g'), '');
+        v_clabe text := nullif(regexp_replace(coalesce(p->>'clabe', ''), '[^0-9]', '', 'g'), '');
+        v_emp bigint := nullif(p->>'empresa_factura_id', '')::bigint; v_mon text := coalesce(nullif(p->>'moneda', ''), 'MXN');
+        v_nombre text := regexp_replace(upper(trim(coalesce(p->>'nombre', ''))), '\s+', ' ', 'g');
+begin
+  if not (es_admin() or puede_capturar('compras') or puede_capturar_ventas()) then raise exception 'No tienes permiso para dar de alta cuentas'; end if;
+  if v_tipo not in ('banco', 'caja') then raise exception 'Tipo de cuenta no válido'; end if;
+  if v_mon not in ('MXN', 'USD') then raise exception 'La moneda debe ser pesos o dólares'; end if;
+  if v_tipo = 'banco' and v_banco is null then raise exception 'Escribe el banco'; end if;
+  if v_clabe is not null and length(v_clabe) <> 18 then raise exception 'La CLABE debe tener 18 dígitos (tiene %)', length(v_clabe); end if;
+  if v_clabe is not null and exists (select 1 from cuentas_bancarias where clabe = v_clabe and id is distinct from p_id) then
+    raise exception 'La CLABE % ya es de otra cuenta', v_clabe;
+  end if;
+  if v_tipo = 'banco' and v_emp is null then raise exception 'Elige la razón social de la cuenta'; end if;
+  if v_nombre = '' then
+    v_nombre := upper(concat_ws(' · ', coalesce(v_banco, 'CAJA'), (select nombre from empresas_factura where id = v_emp),
+                               case when v_num is not null then right(v_num, 4) end))
+                || case when v_mon = 'USD' then ' (USD)' else '' end;
+  end if;
+  if exists (select 1 from cuentas_bancarias where nombre_normalizado(nombre) = nombre_normalizado(v_nombre) and id is distinct from p_id) then
+    raise exception 'Ya existe una cuenta llamada %', v_nombre;
+  end if;
+  if p_id is null then
+    insert into cuentas_bancarias (nombre, tipo, banco, numero, clabe, empresa_factura_id, moneda, creado_por)
+    values (v_nombre, v_tipo, v_banco, v_num, v_clabe, v_emp, v_mon, auth.uid())
+    returning id into v_id;
+  else
+    select * into v_c from cuentas_bancarias where id = p_id;
+    if v_c.id is null then raise exception 'La cuenta no existe'; end if;
+    if v_c.moneda <> v_mon and (exists (select 1 from ventas where cuenta_id = p_id) or exists (select 1 from pagos_cliente where cuenta_id = p_id)
+       or exists (select 1 from egresos where cuenta_id = p_id)
+       or exists (select 1 from traspasos where cuenta_origen_id = p_id or cuenta_destino_id = p_id)) then
+      raise exception 'La cuenta % ya tiene movimientos: no se le puede cambiar la moneda', v_c.nombre;
+    end if;
+    if p ? 'activa' and (p->>'activa')::boolean is distinct from v_c.activa and not es_admin() then
+      raise exception 'Solo el administrador activa o desactiva cuentas';
+    end if;
+    update cuentas_bancarias set nombre = v_nombre, tipo = v_tipo, banco = v_banco, numero = v_num, clabe = case when p ? 'clabe' then v_clabe else clabe end, empresa_factura_id = v_emp, moneda = v_mon,
+           activa = case when p ? 'activa' then (p->>'activa')::boolean else activa end
+     where id = p_id;
+  end if;
+  return v_id;
+end $$;
+revoke execute on function guardar_cuenta_bancaria(jsonb, bigint) from anon;
+
+-- >>>>>>>>>> datos/0009_cuentas_bancarias.sql
+-- Cuentas de banco de las tres razones sociales (datos bancarios enviados el 9 dic 2026). Repetible:
+-- si ya existe una cuenta con esa CLABE o ese número, se actualizan sus datos; si no, se da de alta.
+-- Bancomer = BBVA. Va después de la migración 0041 (columna clabe).
+with datos (nombre, banco, clabe, numero, razon, moneda) as (values
+  ('BANORTE FISCAL CHMO 2703',  'BANORTE', '072396001471727035', '0147172703', 'Carlos Humberto Martínez Ontiveros', 'MXN'),
+  ('BBVA CHMO 0362',            'BBVA',    '012396004444703629', '0444470362', 'Carlos Humberto Martínez Ontiveros', 'MXN'),
+  ('BANORTE MARONT 6531',       'BANORTE', '072396006550565317', '0655056531', 'Agropecuaria Maront',                'MXN'),
+  ('BANORTE MARONT 4687 (USD)', 'BANORTE', '072396006267446871', '0626744687', 'Agropecuaria Maront',                'USD'),
+  ('BBVA MARONT 2534',          'BBVA',    '012396001841225347', '0184122534', 'Agropecuaria Maront',                'MXN'),
+  ('BBVA MARONT 3831 (USD)',    'BBVA',    '012396001064938314', '0106493831', 'Agropecuaria Maront',                'USD'),
+  ('BANORTE PRV 6393',          'BANORTE', '072396005973763933', '0597376393', 'Pecuaria Real Victoria',             'MXN'),
+  ('BBVA PRV 6759',             'BBVA',    '012396001129067599', '0112906759', 'Pecuaria Real Victoria',             'MXN'),
+  ('BANORTE PRV 1302 (USD)',    'BANORTE', '072396003347313021', '0334731302', 'Pecuaria Real Victoria',             'USD')
+), d as (
+  select x.*, e.id as empresa_id from datos x join empresas_factura e on e.nombre = x.razon
+), actualizadas as (
+  update cuentas_bancarias c set banco = d.banco, clabe = d.clabe, numero = d.numero, empresa_factura_id = d.empresa_id, tipo = 'banco',
+         moneda = case when exists (select 1 from egresos where cuenta_id = c.id) or exists (select 1 from ventas where cuenta_id = c.id)
+                         or exists (select 1 from pagos_cliente where cuenta_id = c.id) then c.moneda else d.moneda end
+  from d where c.clabe = d.clabe or c.numero = d.numero
+  returning c.id
+)
+insert into cuentas_bancarias (nombre, tipo, banco, numero, clabe, empresa_factura_id, moneda)
+select d.nombre, 'banco', d.banco, d.numero, d.clabe, d.empresa_id, d.moneda from d
+where not exists (select 1 from cuentas_bancarias c where c.clabe = d.clabe or c.numero = d.numero or c.nombre = d.nombre);

@@ -337,3 +337,4 @@ td.notas-celda { white-space: normal; min-width: 200px; color: var(--texto-suave
 .datos-articulo select { width: auto; max-width: 11rem; }
 .celda-chica { width: 5.5em; }
 .fila-inactiva { opacity: .55; }
+.celda-clabe { width: 13em; }

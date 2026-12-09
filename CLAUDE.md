@@ -136,6 +136,7 @@ Todo en español: tablas, columnas, interfaz y mensajes.
   `costo_crianza` (pollita = compras con `lote_id`, si no `parvadas.costo_compra`). Categorías provisionales hasta el catálogo de cuentas.
   Cuentas (0040): `guardar_cuenta_bancaria(p, id)` (compras, ventas/cobranza o admin): tipo banco|caja, banco, número/CLABE, razón social
   (obligatoria en banco), moneda (no cambia con movimientos); nombre se arma solo; activar/desactivar solo admin. Compras → Cuentas.
+  CLABE (0041, `cuentas_bancarias.clabe`, 18 dígitos, única); las 9 cuentas de las razones sociales en datos/0009.
   Berries (0038): `facturar_ventas(numero, empresa, fecha, ventas[])` = una factura para varias ventas (cada venta guarda su parte);
   Cobranza → estado de cuenta "Una factura para varias ventas" y en el pago "Pagar la factura completa".
 - Almacenes de planta (`grupos_almacen`): Sorgo (zona roja 4,800 t + 10 t tolvas) y Maíz (zona amarilla 1,350 t + 10 t) separados (0023).

@@ -34,7 +34,8 @@ export async function seccionCuentas(zona, ctx, sigue) {
       <form class="formulario" id="form-cuenta-nueva"><h3>Agregar cuenta</h3><div class="rejilla">
         <label>Tipo<select name="tipo"><option value="banco">Cuenta de banco</option><option value="caja">Caja (efectivo)</option></select></label>
         <label>Banco<input name="banco" list="dl-bancos" maxlength="40" placeholder="BBVA, Banorte, Santander…"></label>
-        <label>Número de cuenta o CLABE<input name="numero" maxlength="30" inputmode="numeric"></label>
+        <label>Número de cuenta<input name="numero" maxlength="20" inputmode="numeric"></label>
+        <label>CLABE <small>(18 dígitos)</small><input name="clabe" maxlength="22" inputmode="numeric"></label>
         <label>Razón social<select name="empresa_factura_id"><option value="">Elige…</option>${ctx.empresas.map((e) => `<option value="${e.id}">${esc(e.nombre)}</option>`).join('')}</select></label>
         <label>Moneda<select name="moneda"><option value="MXN">Pesos (MXN)</option><option value="USD">Dólares (USD)</option></select></label>
         <label>Nombre corto <small>(opcional)</small><input name="nombre" maxlength="60" placeholder="Se arma solo"></label>
@@ -42,12 +43,13 @@ export async function seccionCuentas(zona, ctx, sigue) {
       </div><button class="boton boton-primario" type="submit">Agregar cuenta</button></form>
       <datalist id="dl-bancos">${BANCOS.map((b) => `<option value="${b}">`).join('')}</datalist>
       <h3 class="margen-arriba">Cuentas registradas</h3>
-      <div class="tabla-scroll"><table class="tabla-captura" id="tabla-config-cuentas"><thead><tr><th>Cuenta</th><th>Banco</th><th>Número o CLABE</th><th>Razón social</th><th>Moneda</th>
+      <div class="tabla-scroll"><table class="tabla-captura" id="tabla-config-cuentas"><thead><tr><th>Cuenta</th><th>Banco</th><th>Número de cuenta</th><th>CLABE</th><th>Razón social</th><th>Moneda</th>
         ${admin ? '<th class="num">Saldo inicial</th><th>A la fecha</th><th>Activa</th>' : ''}<th></th></tr></thead>
       <tbody>${todas.map((c) => `<tr data-cuenta="${c.id}" class="${c.activa === false ? 'fila-inactiva' : ''}">
         <td><input name="nombre" value="${esc(c.nombre)}" aria-label="Nombre de la cuenta"><small>${c.tipo === 'caja' ? 'Caja' : 'Banco'}</small></td>
         <td><input name="banco" class="celda-corta" list="dl-bancos" value="${esc(c.banco || '')}" aria-label="Banco de ${esc(c.nombre)}"></td>
         <td><input name="numero" class="celda-corta" value="${esc(c.numero || '')}" aria-label="Número de ${esc(c.nombre)}"></td>
+        <td><input name="clabe" class="celda-clabe" value="${esc(c.clabe || '')}" inputmode="numeric" aria-label="CLABE de ${esc(c.nombre)}"></td>
         <td><select name="empresa" aria-label="Razón social de ${esc(c.nombre)}">${['<option value="">—</option>', ...ctx.empresas.map((e) => `<option value="${e.id}" ${e.id === c.empresa_factura_id ? 'selected' : ''}>${esc(e.nombre)}</option>`)].join('')}</select></td>
         <td><select name="moneda" aria-label="Moneda de ${esc(c.nombre)}"><option value="MXN" ${c.moneda === 'MXN' ? 'selected' : ''}>Pesos</option><option value="USD" ${c.moneda === 'USD' ? 'selected' : ''}>Dólares</option></select></td>
         ${admin ? `<td class="num"><input type="number" class="celda-num" name="saldo" step="0.01" aria-label="Saldo inicial de ${esc(c.nombre)}"></td>
@@ -109,7 +111,7 @@ export async function seccionCuentas(zona, ctx, sigue) {
     const c = todas.find((x) => x.id === Number(tr.dataset.cuenta));
     b.disabled = true;
     try {
-      const datos = { nombre: v('nombre').value, tipo: c.tipo, banco: v('banco').value, numero: v('numero').value, empresa_factura_id: v('empresa').value, moneda: v('moneda').value };
+      const datos = { nombre: v('nombre').value, tipo: c.tipo, banco: v('banco').value, numero: v('numero').value, clabe: v('clabe').value, empresa_factura_id: v('empresa').value, moneda: v('moneda').value };
       if (admin) datos.activa = v('activa').checked;
       await api.guardarCuentaBancaria(datos, c.id);
       if (admin && (v('saldo').value !== '' || v('fecha').value)) await api.configurarCuenta(c.id, Number(v('saldo').value || 0), v('fecha').value, v('empresa').value);
@@ -123,7 +125,7 @@ export async function seccionCuentas(zona, ctx, sigue) {
     if (f.tipo.value === 'banco' && !f.empresa_factura_id.value) return aviso('Elige la razón social de la cuenta.', 'error');
     boton.disabled = true;
     try {
-      const id = await api.guardarCuentaBancaria({ tipo: f.tipo.value, banco: f.banco.value, numero: f.numero.value, empresa_factura_id: f.empresa_factura_id.value,
+      const id = await api.guardarCuentaBancaria({ tipo: f.tipo.value, banco: f.banco.value, numero: f.numero.value, clabe: f.clabe.value, empresa_factura_id: f.empresa_factura_id.value,
         moneda: f.moneda.value, nombre: f.nombre.value });
       if (admin && f.saldo.value !== '') await api.configurarCuenta(id, Number(f.saldo.value), f.fecha_saldo.value || hoy(), f.empresa_factura_id.value);
       aviso('Cuenta agregada.'); await recargar();

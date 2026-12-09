@@ -42,3 +42,10 @@ select guardar_cuenta_bancaria(jsonb_build_object('nombre', 'BANORTE DÓLARES', 
 select nombre, activa from cuentas_bancarias where id = :banorte;
 -- la caja no necesita banco ni razón social
 select guardar_cuenta_bancaria('{"tipo": "caja", "nombre": "Caja chica planta"}') is not null as caja_ok;
+-- 0041: CLABE (ERROR esperado 6: no tiene 18 dígitos)
+\set ON_ERROR_STOP 0
+select guardar_cuenta_bancaria(jsonb_build_object('banco', 'HSBC', 'empresa_factura_id', :prv, 'clabe', '12345'));
+\set ON_ERROR_STOP 1
+select guardar_cuenta_bancaria(jsonb_build_object('banco', 'HSBC', 'empresa_factura_id', :prv, 'clabe', '021 180 0123 4567 8901')) is not null as hsbc_ok;
+select count(*) as cuentas_de_datos, count(*) filter (where moneda = 'USD') as usd, count(distinct empresa_factura_id) as razones
+from cuentas_bancarias where clabe like '072%' or clabe like '012%';

@@ -104,7 +104,7 @@ export const api = {
     return ok(await sb.rpc('guardar_venta', { p_venta: venta, p_renglones: renglones, p_id: id }));
   },
   async cuentasBancarias() {
-    return ok(await sb.from('cuentas_bancarias').select('id,nombre,tipo,banco,numero,empresa_factura_id,moneda,activa').order('nombre'));
+    return ok(await sb.from('cuentas_bancarias').select('id,nombre,tipo,banco,numero,clabe,empresa_factura_id,moneda,activa').order('nombre'));
   },
   async crearCuentaBancaria(d) {
     const id = ok(await sb.rpc('guardar_cuenta_bancaria', { p: d, p_id: null }));
