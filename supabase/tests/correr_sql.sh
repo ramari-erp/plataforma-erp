@@ -5,7 +5,7 @@ D=${PGTEST:-/var/lib/postgresql/pgtest}; P="psql -h $D -p 5499 -U postgres -d t"
 cd "$(dirname "$0")/../.."
 declare -A esperados=([test_ordenes]=1 [test_pesada]=1 [test_contratos]=1 [test_planta]=2 [test_folios]=2 [test_formulas]=3
                       [test_ventas]=2 [test_cobranza]=7 [test_permisos]=2
-                      [test_materias]=3 [test_pesadas_notas]=1 [test_almacen]=5 [test_aves]=5 [test_compras]=7 [test_correcciones_alm]=4 [test_cuentas_bancarias]=6)
+                      [test_materias]=3 [test_pesadas_notas]=1 [test_almacen]=5 [test_aves]=5 [test_compras]=7 [test_correcciones_alm]=4 [test_cuentas_bancarias]=6 [test_retenciones]=3)
 declare -A antes=([test_permisos]=test_cobranza)   # pruebas que necesitan los datos de otra
 fallas=0
 for f in supabase/tests/test_*.sql; do

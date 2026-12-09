@@ -338,3 +338,14 @@ td.notas-celda { white-space: normal; min-width: 200px; color: var(--texto-suave
 .celda-chica { width: 5.5em; }
 .fila-inactiva { opacity: .55; }
 .celda-clabe { width: 13em; }
+/* Buscador de catálogos */
+.sugerencias { position: absolute; z-index: 50; margin: 0; padding: 4px 0; list-style: none; background: var(--superficie, #fff);
+  border: 1px solid var(--borde, #ccc); border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.15); max-height: 320px; overflow-y: auto; }
+.sugerencias li { padding: 6px 12px; cursor: pointer; line-height: 1.3; }
+.sugerencias li small { display: block; color: var(--texto-suave, #666); }
+.sugerencias li.marcado, .sugerencias li[data-i]:hover, .sugerencias li[data-nuevo]:hover { background: var(--acento-suave); }
+.sugerencias li[data-nuevo] { border-top: 1px solid var(--borde, #ddd); color: var(--acento); font-weight: 600; }
+.sugerencias li.sin-resultados { color: var(--texto-suave, #666); cursor: default; }
+input.sin-elegir { border-color: var(--alerta); box-shadow: 0 0 0 1px var(--alerta); }
+.celda-concepto { min-width: 16rem; }
+.celda-concepto input { width: 100%; }

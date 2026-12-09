@@ -484,6 +484,16 @@ export const api = {
       sb.from('compra_renglones').select('*').eq('compra_id', id).order('id'), sb.from('v_facturas_proveedor').select('*').eq('compra_id', id).order('id')]);
     return { renglones: ok(renglones), facturas: ok(facturas) };
   },
+  // Catálogo de productos de compra (más de 1,000: Supabase entrega de 1,000 en 1,000)
+  async productosCompra() {
+    const todos = [];
+    for (let desde = 0; ; desde += 1000) {
+      const parte = ok(await sb.from('productos_compra').select('id,codigo,nombre,unidad,rubro,articulo_id,revisado,activo').order('nombre').range(desde, desde + 999));
+      todos.push(...parte);
+      if (parte.length < 1000) return todos;
+    }
+  },
+  async corregirProductoCompra(id, cambios) { return ok(await sb.rpc('corregir_producto_compra', { p_id: id, p: cambios })); },
   async proveedoresCompras() { return ok(await sb.from('proveedores').select('id,nombre,rfc').eq('activo', true).order('nombre')); },
   async guardarCompra(compra, renglones, facturas, id) {
     return ok(await sb.rpc('guardar_compra', { p_compra: compra, p_renglones: renglones, p_facturas: facturas ?? null, p_id: id ?? null }));

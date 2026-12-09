@@ -112,7 +112,7 @@ function formularioPago(zona, ctx, previo, alGuardar) {
       const k = a.compra_id ? 'compra_id' : a.llegada_id ? 'llegada_id' : 'contrato_id';
       if (!pendientes.some((p) => p.k === k && p.id === Number(a[k]))) pendientes.push({ k, id: Number(a[k]), texto: `${k === 'compra_id' ? 'Compra' : k === 'llegada_id' ? 'Materia prima' : 'Contrato'} #${a[k]}`, saldo: Number(a.monto), moneda: '' });
     });
-    za.innerHTML = pendientes.length ? `<h3>Se aplica a</h3><div class="tabla-scroll"><table class="tabla-captura" id="tabla-aplicar"><thead><tr><th>Qué se le debe</th><th class="num">Debe</th><th>Días</th><th class="num">Aplicar</th></tr></thead>
+    za.innerHTML = pendientes.length ? `<h3>Se aplica a</h3><p class="nota">Se puede pagar en parcialidades: escribe solo lo que se abona ahora; el resto queda como saldo y se abona después.</p><div class="tabla-scroll"><table class="tabla-captura" id="tabla-aplicar"><thead><tr><th>Qué se le debe</th><th class="num">Debe</th><th>Días</th><th class="num">Aplicar</th></tr></thead>
       <tbody>${pendientes.map((p) => { const v = aplicPrevias.find((a) => Number(a[p.k]) === p.id)?.monto;
         return `<tr><td>${esc(p.texto)}</td><td class="num">${dinero(p.saldo, p.moneda)}</td><td>${diasSinPagar(p.dias)}</td>
         <td class="num"><input type="number" class="celda-num" step="0.01" min="0" max="${p.saldo}" data-aplicar='${JSON.stringify({ [p.k]: p.id, saldo: p.saldo })}' value="${v || ''}" aria-label="Aplicar a ${esc(p.texto)}"></td></tr>`; }).join('')}</tbody></table></div>

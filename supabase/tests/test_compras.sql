@@ -52,7 +52,7 @@ set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000051';
 select guardar_compra(jsonb_build_object('fecha', '2026-12-05', 'proveedor_nombre', 'Cartones del Bajío', 'destino', 'granja', 'granja_id', :paraiso,
   'area', 'aves', 'forma_pago', 'contado', 'entrega', 'llego'),
-  '[{"concepto": "Cono de cartón 30 piezas", "rubro": "empaque", "cantidad": 5000, "precio": 2.5, "lleva_iva": false}]') as compra_granja;
+  '[{"producto_nuevo": "Cono de cartón 30 piezas", "rubro": "empaque", "cantidad": 5000, "precio": 2.5, "lleva_iva": false}]') as compra_granja;
 select guardar_egreso(jsonb_build_object('fecha', '2026-12-05', 'cuenta_id', :cuenta, 'monto', 12500, 'forma', 'transferencia', 'proveedor_nombre', 'Cartones del Bajío'),
   '[{"compra_id": 2, "monto": 12500}]') as pago_carton;
 select rubro, concepto, importe, origen from entradas_granja(:paraiso, '2026-12-01', '2026-12-31') where origen = 'compra';
@@ -70,7 +70,7 @@ select guardar_contrato_proveedor(jsonb_build_object('fecha', '2026-12-01', 'pro
 select guardar_egreso(jsonb_build_object('fecha', '2026-12-02', 'cuenta_id', :cuenta, 'monto', 100000, 'proveedor_nombre', 'Concretos RV'),
   '[{"contrato_id": 1, "monto": 100000}]') as anticipo;
 select guardar_compra(jsonb_build_object('fecha', '2026-12-08', 'proveedor_nombre', 'Concretos RV', 'destino', 'granja', 'granja_id', :paraiso, 'contrato_id', 1),
-  '[{"concepto": "Plancha 1 y 2", "rubro": "activo fijo", "cantidad": 2, "precio": 100000, "lleva_iva": true}]',
+  '[{"producto_nuevo": "Plancha 1 y 2", "rubro": "activo fijo", "cantidad": 2, "precio": 100000, "lleva_iva": true}]',
   '[{"folio": "C-77", "total": 232000}]') as compra_contrato;
 select descripcion, monto, facturado, pagado from v_contratos_proveedor;
 

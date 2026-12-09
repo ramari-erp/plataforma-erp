@@ -30,6 +30,11 @@ export const api = {
   async parvadas() { return [{ lote_id: 4, codigo: 'LA RED OCT 2026', granja: 'La Red', etapa: 'crianza' }]; },
   async categoriasEgreso() { return [{ id: 1, nombre: 'Nómina', rubro: 'personal' }, { id: 2, nombre: 'Luz', rubro: 'luz' }, { id: 16, nombre: 'Familia', rubro: null }, { id: 17, nombre: 'Otros', rubro: 'otros' }]; },
   async familiares() { return ['LUPITA', 'HUMBERTO', 'ALEJANDRO', 'RAMON', 'JOSEFINA', 'PAULINA', 'ENRIQUE'].map((nombre, i) => ({ id: i + 1, nombre })); },
+  async productosCompra() { return [{ id: 1, codigo: 'SER00012', nombre: 'SERVICIO DE FLETE', unidad: 'servicio', rubro: 'fletes', revisado: true, activo: true },
+    { id: 2, codigo: 'SER00013', nombre: 'SERVICIO FLETE POR CAJA', unidad: 'servicio', rubro: 'fletes', revisado: true, activo: true },
+    { id: 3, codigo: 'FER00450', nombre: 'CINTA DE TEFLON', unidad: 'pieza', rubro: 'mantenimiento', revisado: true, activo: true },
+    { id: 4, codigo: null, nombre: 'HONORARIOS CONTABLES', unidad: 'servicio', rubro: 'otros', revisado: false, activo: true }]; },
+  async corregirProductoCompra(id, c) { (w().__productos ||= []).push({ id, c }); },
   async compras() { return compras.slice(); },
   async comprasPorPagar() { return compras.filter((c) => c.saldo > 0); },
   async compraDetalle(id) {

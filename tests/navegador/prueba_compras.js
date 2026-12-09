@@ -44,10 +44,15 @@ const txt2 = async (pg, s) => (await pg.textContent(s)).replace(/\s+/g, ' ').tri
     await pg.check('#form-compra [name=pago][value=parcial]');
     await pg.selectOption('#form-compra [name=cuenta_id]', '2'); await pg.fill('#form-compra [name=monto_pago]', '3000');
     await pg.setInputFiles('#form-compra [name=comprobantes]', { name: 'nota.jpg', mimeType: 'image/jpeg', buffer: Buffer.from([255, 216, 255]) });
-    await pg.click('#form-compra button[type=submit]');   // primero avisa del artículo nuevo
-    await pg.waitForTimeout(200);
+    await pg.click('#form-compra button[type=submit]'); await pg.waitForTimeout(200);   // falta elegir los guantes del catálogo
+    console.log(nombre, 'sin elegir:', await pg.evaluate(() => !window.__compra), await pg.$$eval('#renglones-compra input.sin-elegir', (l) => l.map((i) => i.value).join(',')));
+    await pg.click('#renglones-compra tbody tr >> nth=1 >> [name=concepto]'); await pg.waitForSelector('.sugerencias li[data-nuevo]');
+    console.log(nombre, 'sugerencias guantes:', await txt2(pg, '.sugerencias'));
+    await pg.click('.sugerencias li[data-nuevo]');
+    await pg.fill('#form-compra [name=ret_isr_pct]', '1.25');
+    console.log(nombre, 'totales con retención:', await txt2(pg, '#totales-compra'));
     await pg.click('#form-compra button[type=submit]'); await pg.waitForFunction(() => window.__egreso);
-    console.log(nombre, 'compra:', JSON.stringify(await pg.evaluate(() => ({ d: window.__compra.compra.destino, r: window.__compra.renglones.map((x) => [x.articulo_id, x.articulo_nuevo, x.lleva_iva, x.piezas_por_unidad]), f: window.__compra.facturas }))));
+    console.log(nombre, 'compra:', JSON.stringify(await pg.evaluate(() => ({ d: window.__compra.compra.destino, ret: [window.__compra.compra.ret_iva_pct, window.__compra.compra.ret_isr_pct], r: window.__compra.renglones.map((x) => [x.articulo_id, x.articulo_nuevo, x.lleva_iva, x.piezas_por_unidad]), f: window.__compra.facturas }))));
     console.log(nombre, 'pago con la compra:', JSON.stringify(await pg.evaluate(() => [window.__egreso.aplicaciones, window.__comprobantes, window.__subidos])));
     // Compra para granja (sin IVA), rubro obligatorio
     await pg.check('#form-compra [name=destino][value=granja]');
@@ -82,6 +87,32 @@ const txt2 = async (pg, s) => (await pg.textContent(s)).replace(/\s+/g, ' ').tri
     await pg.check('[data-llegada="2"]'); await pg.click('#pagar-mp'); await pg.waitForSelector('#tabla-aplicar');
     console.log(nombre, 'pago MP:', await pg.inputValue('#form-pago [name=monto]'), (await pg.textContent('#tabla-aplicar')).includes('SORGO'));
     await scroll('por pagar');
+
+    // Compra de un servicio: el catálogo filtra al escribir
+    await pg.goto('http://local/#/compras/compras'); await pg.waitForSelector('#form-compra'); await pg.waitForSelector('#tabla-compras');
+    console.log(nombre, 'botón pagar:', await pg.$$eval('#tabla-compras [data-pagar]', (l) => l.map((x) => x.textContent).join(' | ')));
+    await pg.check('#form-compra [name=destino][value=general]');
+    await pg.fill('#form-compra [name=proveedor]', 'TRANSPORTES DEL BAJIO'); await pg.selectOption('#form-compra [name=empresa_factura_id]', '1');
+    await pg.fill('#renglones-compra tbody tr >> nth=0 >> [name=concepto]', 'flete caja');
+    await pg.waitForSelector('.sugerencias:not(.oculto) li[data-i]');
+    console.log(nombre, 'buscar "flete caja":', await txt2(pg, '.sugerencias'));
+    await pg.keyboard.press('ArrowDown'); await pg.keyboard.press('Enter');
+    console.log(nombre, 'elegido:', await pg.inputValue('#renglones-compra tbody tr >> nth=0 >> [name=concepto]'), await pg.inputValue('#renglones-compra tbody tr >> nth=0 >> [name=rubro]'));
+    await pg.fill('#renglones-compra tbody tr >> nth=0 >> [name=cantidad]', '1'); await pg.fill('#renglones-compra tbody tr >> nth=0 >> [name=precio]', '10000');
+    await pg.fill('#form-compra [name=ret_iva_pct]', '4');
+    console.log(nombre, 'flete con retención:', await txt2(pg, '#totales-compra'));
+    await scroll('compra con buscador');
+    await pg.screenshot({ path: `${OUT}/${nombre}-compra-buscador.png`, fullPage: true });
+    await pg.evaluate(() => { window.__compra = null; });
+    await pg.click('#form-compra button[type=submit]'); await pg.waitForFunction(() => window.__compra);
+    console.log(nombre, 'compra servicio:', JSON.stringify(await pg.evaluate(() => [window.__compra.compra.ret_iva_pct, window.__compra.renglones.map((x) => [x.producto_id, x.producto_nuevo, x.rubro])])));
+
+    await pg.goto('http://local/#/compras/productos'); await pg.waitForSelector('#tabla-productos');
+    await pg.fill('#filtros-productos [name=buscar]', 'honorarios'); await pg.waitForTimeout(100);
+    console.log(nombre, 'productos:', await txt2(pg, '#lista-productos'));
+    await pg.click('#tabla-productos tr[data-id="4"] [data-aceptar]'); await pg.waitForTimeout(150);
+    console.log(nombre, 'producto aceptado:', JSON.stringify(await pg.evaluate(() => window.__productos)));
+    await scroll('productos');
 
     // Cuentas
     await pg.goto('http://local/#/compras/cuentas'); await pg.waitForSelector('#tabla-saldos');

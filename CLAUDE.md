@@ -137,6 +137,11 @@ Todo en español: tablas, columnas, interfaz y mensajes.
   Cuentas (0040): `guardar_cuenta_bancaria(p, id)` (compras, ventas/cobranza o admin): tipo banco|caja, banco, número/CLABE, razón social
   (obligatoria en banco), moneda (no cambia con movimientos); nombre se arma solo; activar/desactivar solo admin. Compras → Cuentas.
   CLABE (0041, `cuentas_bancarias.clabe`, 18 dígitos, única); las 9 cuentas de las razones sociales en datos/0009.
+  Retenciones y productos (0042): `compras.ret_iva_pct/ret_isr_pct` (IVA ret. × importe con IVA, ISR ret. × subtotal; total = subtotal + IVA −
+  retenciones; cfdi.js las saca del XML). `productos_compra` (1,449 del reporte CONTPAQi en datos/0010, `scripts/generar_productos_compra.py`;
+  nuevos `revisado = false`; `corregir_producto_compra()`; pestaña Compras → Productos). Cada renglón se ELIGE del catálogo con app/buscador.js
+  (artículos del almacén + productos; "+ Agregar como nuevo" explícito → `articulo_nuevo` en almacén / `producto_nuevo` fuera);
+  `guardar_compra()` rechaza conceptos sueltos. `api.productosCompra()` pagina de 1,000 en 1,000. Abonos: egresos parciales a la compra.
   Berries (0038): `facturar_ventas(numero, empresa, fecha, ventas[])` = una factura para varias ventas (cada venta guarda su parte);
   Cobranza → estado de cuenta "Una factura para varias ventas" y en el pago "Pagar la factura completa".
 - Almacenes de planta (`grupos_almacen`): Sorgo (zona roja 4,800 t + 10 t tolvas) y Maíz (zona amarilla 1,350 t + 10 t) separados (0023).

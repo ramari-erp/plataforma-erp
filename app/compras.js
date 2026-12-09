@@ -6,6 +6,7 @@ import { sesion } from './sesion.js';
 import { formularioCompra } from './compras_formulario.js';
 import { seccionPagos, seccionRevision, prepararPago } from './compras_pagos.js';
 import { seccionCuentas } from './compras_cuentas.js';
+import { seccionProductos } from './compras_productos.js';
 import { AREAS } from './almacen_comun.js';
 
 export const n2 = new Intl.NumberFormat('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -26,16 +27,16 @@ const etiqueta = ([c, t]) => `<span class="estado ${c}">${t}</span>`;
 
 const SECCIONES = [
   ['compras', 'Compras'], ['porpagar', 'Por pagar'], ['pagos', 'Pagos y egresos'], ['contratos', 'Contratos'], ['cuentas', 'Cuentas'],
-  ['generales', 'Generales por prorratear'], ['familia', 'Familia'], ['revision', 'Revisión de pagos'],
+  ['productos', 'Productos'], ['generales', 'Generales por prorratear'], ['familia', 'Familia'], ['revision', 'Revisión de pagos'],
 ];
 
 export async function contextoCompras() {
   const seguro = (p) => p.catch(() => []);
-  const [proveedores, empresas, cuentas, almacenes, granjas, articulos, contratos, parvadas, categorias, familiares] = await Promise.all([
+  const [proveedores, empresas, cuentas, almacenes, granjas, articulos, contratos, parvadas, categorias, familiares, productos] = await Promise.all([
     api.proveedoresCompras(), api.empresasFacturaRfc(), api.cuentasBancarias(), seguro(api.almacenes()), api.granjas(), seguro(api.articulos()),
-    seguro(api.contratosProveedor()), seguro(api.parvadas()), api.categoriasEgreso(), api.familiares()]);
+    seguro(api.contratosProveedor()), seguro(api.parvadas()), api.categoriasEgreso(), api.familiares(), seguro(api.productosCompra())]);
   return { proveedores, empresas: empresas.filter((e) => e.activa !== false), cuentas: cuentas.filter((c) => c.activa !== false), almacenes,
-    granjas, articulos: articulos.filter((a) => a.activo !== false), contratos, parvadas: parvadas.filter((p) => p.etapa !== 'cerrada'), categorias, familiares,
+    granjas, articulos: articulos.filter((a) => a.activo !== false), contratos, parvadas: parvadas.filter((p) => p.etapa !== 'cerrada'), categorias, familiares, productos,
     puede: sesion.puedeCapturar('compras') };
 }
 
@@ -58,7 +59,7 @@ export function pantallaCompras(cont, seccion) {
       const ctx = actual[0] === 'revision' ? {} : await contextoCompras();
       if (!vivo) return;
       const sigue = () => vivo;
-      ({ compras: seccionComprasLista, porpagar: seccionPorPagar, pagos: seccionPagos, contratos: seccionContratos, cuentas: seccionCuentas,
+      ({ compras: seccionComprasLista, porpagar: seccionPorPagar, pagos: seccionPagos, contratos: seccionContratos, cuentas: seccionCuentas, productos: seccionProductos,
         generales: seccionGenerales, familia: seccionFamilia, revision: seccionRevision })[actual[0]](z, ctx, sigue);
     } catch (e) { if (vivo) errorEn(zona, e); }
   })();
@@ -88,11 +89,12 @@ function seccionComprasLista(zona, ctx, sigue) {
         <tbody>${filas.map((c) => `<tr><td>${fmt.fecha(c.fecha)}<small>#${c.id}</small></td><td>${esc(c.proveedor)}<small>${esc(c.razon_social || '')}</small></td>
           <td>${esc(c.conceptos || '')}${c.facturas ? `<small>Factura ${esc(c.facturas)}${c.n_xml ? ' · XML' : ''}</small>` : '<small class="dif-menos">Sin factura</small>'}</td>
           <td>${esc(destinoTexto(c))}${c.parvada ? `<small>Parvada ${esc(c.parvada)}</small>` : ''}${c.contrato ? `<small>Contrato: ${esc(c.contrato)}</small>` : ''}</td>
-          <td class="num">${dinero(c.total, c.moneda)}${c.saldo > 0.005 && c.pagado > 0 ? `<small>debe ${dinero(c.saldo, c.moneda)}</small>` : ''}</td>
+          <td class="num">${dinero(c.total, c.moneda)}${Number(c.ret_iva) + Number(c.ret_isr) > 0 ? `<small>con retenciones ${dinero(Number(c.ret_iva) + Number(c.ret_isr), c.moneda)}</small>` : ''}
+            ${c.pagado > 0 && c.saldo > 0.005 ? `<small>pagado ${dinero(c.pagado, c.moneda)} en ${c.n_pagos} abono${c.n_pagos === 1 ? '' : 's'} · debe ${dinero(c.saldo, c.moneda)}</small>` : ''}</td>
           <td>${etiqueta(PAGO[c.estado_pago])} ${c.estado_pago !== 'pagada' ? diasSinPagar(c.dias_sin_pagar) : ''}</td>
           <td>${etiqueta(ENTREGA[c.entrega] || ['', c.entrega])}</td>
           <td class="acciones">${ctx.puede ? `<button type="button" class="boton boton-chico" data-editar="${c.id}">Editar</button>
-            ${c.saldo > 0.005 ? `<button type="button" class="boton boton-chico boton-primario" data-pagar="${c.id}">Pagar</button>` : ''}
+            ${c.saldo > 0.005 ? `<button type="button" class="boton boton-chico boton-primario" data-pagar="${c.id}">${c.pagado > 0 ? 'Abonar' : 'Pagar o abonar'}</button>` : ''}
             <button type="button" class="boton boton-chico boton-peligro" data-eliminar="${c.id}">Eliminar</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`
         : '<p class="vacio">Sin compras en estas fechas.</p>';
       zl.querySelectorAll('[data-editar]').forEach((b) => { b.onclick = async () => {

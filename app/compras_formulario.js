@@ -3,6 +3,7 @@ import { api } from './api.js';
 import { esc, fmt, hoy, aviso } from './ui.js';
 import { normalizar } from './materias.js';
 import { leerCfdi } from './cfdi.js';
+import { autocompletar, exacto } from './buscador.js';
 import { AREAS } from './almacen_comun.js';
 import { RUBROS, DESTINOS, FORMAS } from './compras.js';
 
@@ -43,12 +44,20 @@ export function formularioCompra(zona, ctx, { compra = null, detalle = null, alG
     </fieldset>
     <h3>Qué se compró <small>precio sin IVA</small></h3>
     ${recibida ? '<p class="caja caja-info">El almacén ya recibió parte de esta compra: sus artículos ya no se cambian aquí.</p>' : ''}
-    <datalist id="dl-articulos-compra">${ctx.articulos.map((a) => `<option value="${esc(a.nombre)}">`).join('')}</datalist>
+    <p class="nota">Escribe parte del nombre o el código y elige de la lista. Si de verdad no existe, usa "+ Agregar como nuevo" al final de la lista.</p>
     <div class="tabla-scroll"><table class="tabla-captura" id="renglones-compra"><thead><tr><th>Concepto o artículo</th><th class="no-almacen">Rubro</th>
       <th class="num">Cantidad</th><th>Unidad</th><th class="num solo-almacen">Piezas por paquete</th><th class="num">Precio</th><th>IVA 16 %</th><th class="num">Importe</th><th></th></tr></thead><tbody></tbody>
       <tfoot><tr><td colspan="9" class="num" id="totales-compra"></td></tr></tfoot></table></div>
     <p class="nota d-almacen">En almacén todo sale por pieza: si se compra en paquete (caja de 100 agujas), escribe los paquetes, el precio del paquete y cuántas piezas trae. Al recibir entran las piezas a su costo por pieza.</p>
     ${recibida ? '' : '<button type="button" class="boton boton-chico" data-mas>+ Otro renglón</button>'}
+    <fieldset class="margen-arriba"><legend>Retenciones <small>(si la factura las trae: fletes, honorarios, rentas…)</small></legend>
+      <div class="rejilla">
+        <label>IVA retenido %<input type="number" name="ret_iva_pct" min="0" max="16" step="any" list="dl-ret-iva" value="${Number(c.ret_iva_pct) || ''}" placeholder="0"></label>
+        <label>ISR retenido %<input type="number" name="ret_isr_pct" min="0" max="35" step="any" list="dl-ret-isr" value="${Number(c.ret_isr_pct) || ''}" placeholder="0"></label>
+      </div>
+      <datalist id="dl-ret-iva"><option value="4">Fletes 4 %</option><option value="6">Subcontratación 6 %</option><option value="10.666667">Honorarios y rentas (2/3 del IVA)</option></datalist>
+      <datalist id="dl-ret-isr"><option value="1.25">RESICO 1.25 %</option><option value="10">Honorarios y rentas 10 %</option></datalist>
+      <p class="nota">Lo retenido se le descuenta al proveedor: el total a pagar es subtotal + IVA − retenciones.</p></fieldset>
     <h3>Facturas</h3>
     <div id="facturas-compra"></div>
     <div class="en-linea"><button type="button" class="boton boton-chico" data-mas-factura>+ Factura sin XML</button>
@@ -69,7 +78,8 @@ export function formularioCompra(zona, ctx, { compra = null, detalle = null, alG
   const f = zona.querySelector('form'), cuerpo = f.querySelector('#renglones-compra tbody');
   const destino = () => f.querySelector('[name=destino]:checked')?.value;
   const fila = (r = {}) => `<tr>
-    <td><input name="concepto" list="${destino() === 'almacen' ? 'dl-articulos-compra' : ''}" value="${esc(r.concepto || '')}" aria-label="Concepto" ${recibida ? 'disabled' : ''}></td>
+    <td class="celda-concepto"><input name="concepto" data-buscar autocomplete="off" data-clave="${esc(r.clave || '')}" class="${r.concepto && !r.clave ? 'sin-elegir' : ''}" value="${esc(r.concepto || '')}" aria-label="Concepto" ${recibida ? 'disabled' : ''}>
+      ${r.clave === 'nuevo' ? '<span class="estado estado-parcial">Nuevo</span>' : ''}${r.desc_factura ? `<small>En la factura: ${esc(r.desc_factura)}</small>` : ''}</td>
     <td class="no-almacen"><select name="rubro" aria-label="Rubro" ${recibida ? 'disabled' : ''}>${opciones(RUBROS.map((x) => [x, x[0].toUpperCase() + x.slice(1)]), r.rubro, 'Rubro…')}</select></td>
     <td class="num"><input type="number" class="celda-num" name="cantidad" min="0" step="any" value="${r.cantidad ?? ''}" aria-label="Cantidad" ${recibida ? 'disabled' : ''}></td>
     <td><input name="unidad" class="celda-corta" value="${esc(r.unidad || '')}" aria-label="Unidad" ${recibida ? 'disabled' : ''}></td>
@@ -79,27 +89,55 @@ export function formularioCompra(zona, ctx, { compra = null, detalle = null, alG
     <td class="num importe">—</td>
     <td>${recibida ? '' : '<button type="button" class="boton boton-chico" data-quitar>Quitar</button>'}</td></tr>`;
   const llenar = (rs) => { cuerpo.innerHTML = (rs.length ? rs : [{}, {}]).map(fila).join(''); };
-  llenar(detalle?.renglones?.map((r) => ({ ...r, concepto: r.concepto })) || []);
+  llenar(detalle?.renglones?.map((r) => ({ ...r, clave: r.articulo_id ? `art:${r.articulo_id}` : r.producto_id ? `prod:${r.producto_id}` : '' })) || []);
+
+  // Catálogo: artículos del almacén + productos de compra (los que se llaman igual que un artículo se muestran una vez)
+  const catArt = ctx.articulos.map((a) => ({ clave: `art:${a.id}`, nombre: a.nombre, codigo: a.codigo, detalle: `almacén · ${a.unidad}`, unidad: a.unidad, piezas: a.piezas_por_paquete }));
+  const nombresArt = new Set(catArt.map((x) => normalizar(x.nombre)));
+  const catTodo = [...catArt, ...(ctx.productos || []).filter((x) => x.activo !== false && !nombresArt.has(normalizar(x.nombre))).map((x) => ({
+    clave: `prod:${x.id}`, nombre: x.nombre, codigo: x.codigo, detalle: [x.rubro, x.unidad, x.revisado === false ? 'por revisar' : ''].filter(Boolean).join(' · '),
+    unidad: x.unidad, rubro: x.rubro }))];
+  const fuente = () => (destino() === 'almacen' ? catArt : catTodo);
+  const marcaNuevo = (input, nuevo) => {
+    const td = input.closest('td');
+    td.querySelector('.estado')?.remove();
+    if (nuevo) input.insertAdjacentHTML('afterend', ' <span class="estado estado-parcial">Nuevo</span>');
+  };
+  if (!recibida) autocompletar(cuerpo, {
+    selector: '[name=concepto]', fuente,
+    alElegir: (input, it) => {
+      const tr = input.closest('tr'), v = (n) => tr.querySelector(`[name=${n}]`);
+      input.value = it.nombre; input.dataset.clave = it.clave; marcaNuevo(input, false);
+      if (!v('unidad').value && it.unidad) v('unidad').value = it.unidad;
+      if (!v('rubro').value && it.rubro) v('rubro').value = it.rubro;
+      if (it.piezas > 1 && !v('piezas').value) v('piezas').value = Number(it.piezas);
+      totales();
+    },
+    alNuevo: (input, texto) => { input.value = texto.toUpperCase().replace(/\s+/g, ' '); input.dataset.clave = 'nuevo'; marcaNuevo(input, true); },
+  });
 
   const leerRenglones = () => [...cuerpo.querySelectorAll('tr')].map((tr) => {
     const v = (n) => tr.querySelector(`[name=${n}]`);
-    return { concepto: v('concepto').value.trim(), rubro: v('rubro').value, cantidad: Number(v('cantidad').value || 0), unidad: v('unidad').value.trim(),
+    return { concepto: v('concepto').value.trim(), clave: v('concepto').dataset.clave || '', rubro: v('rubro').value, cantidad: Number(v('cantidad').value || 0), unidad: v('unidad').value.trim(),
       precio: Number(v('precio').value || 0), lleva_iva: v('lleva_iva').checked, piezas_por_unidad: Number(v('piezas').value || 1) };
   }).filter((r) => r.concepto || r.cantidad);
   const totales = () => {
-    let sub = 0, iva = 0;
+    let sub = 0, iva = 0, baseIva = 0;
     cuerpo.querySelectorAll('tr').forEach((tr) => {
       const imp = Number(tr.querySelector('[name=cantidad]').value || 0) * Number(tr.querySelector('[name=precio]').value || 0);
+      if (tr.querySelector('[name=lleva_iva]').checked) baseIva += imp;
       const pz = destino() === 'almacen' ? Number(tr.querySelector('[name=piezas]').value || 1) : 1;
       const cantidad = Number(tr.querySelector('[name=cantidad]').value || 0);
       tr.querySelector('.importe').innerHTML = imp ? `${fmt.dinero(imp)}${pz > 1 && cantidad ? `<small>${cantidad * pz} piezas a ${fmt.dinero(imp / (cantidad * pz))}</small>` : ''}` : '—';
       sub += imp; if (tr.querySelector('[name=lleva_iva]').checked) iva += imp * 0.16;
     });
-    f.querySelector('#totales-compra').innerHTML = `Subtotal ${fmt.dinero(sub)} · IVA ${fmt.dinero(iva)} · <b>Total ${fmt.dinero(sub + iva)} ${f.moneda.value}</b>`;
+    const retIva = Math.round(baseIva * Number(f.ret_iva_pct.value || 0)) / 100, retIsr = Math.round(sub * Number(f.ret_isr_pct.value || 0)) / 100;
+    const total = sub + iva - retIva - retIsr;
+    f.querySelector('#totales-compra').innerHTML = `Subtotal ${fmt.dinero(sub)} · IVA ${fmt.dinero(iva)}${retIva ? ` · IVA retenido −${fmt.dinero(retIva)}` : ''}${retIsr ? ` · ISR retenido −${fmt.dinero(retIsr)}` : ''} · <b>Total ${fmt.dinero(total)} ${f.moneda.value}</b>`;
     const xmlTotal = facturas.reduce((s, x) => s + Number(x.total || 0), 0);
-    const aviso2 = facturas.length && xmlTotal && Math.abs(xmlTotal - (sub + iva)) > 1 ? ` <span class="dif-menos">· las facturas suman ${fmt.dinero(xmlTotal)}</span>` : '';
+    const aviso2 = facturas.length && xmlTotal && Math.abs(xmlTotal - total) > 1 ? ` <span class="dif-menos">· las facturas suman ${fmt.dinero(xmlTotal)}</span>` : '';
     f.querySelector('#totales-compra').innerHTML += aviso2;
-    return { sub, iva, total: sub + iva };
+    return { sub, iva, total };
   };
   const pintarFacturas = () => {
     f.querySelector('#facturas-compra').innerHTML = facturas.length ? `<div class="tabla-scroll"><table class="tabla-captura"><thead><tr><th>Serie</th><th>Folio</th><th>UUID</th><th class="num">Total</th><th>Archivos</th><th></th></tr></thead>
@@ -119,7 +157,6 @@ export function formularioCompra(zona, ctx, { compra = null, detalle = null, alG
     f.querySelectorAll('.no-almacen').forEach((e) => e.classList.toggle('oculto', d === 'almacen'));
     f.querySelectorAll('.solo-almacen').forEach((e) => e.classList.toggle('oculto', d !== 'almacen'));
     f.querySelectorAll('.solo-usd').forEach((e) => e.classList.toggle('oculto', f.moneda.value !== 'USD'));
-    cuerpo.querySelectorAll('[name=concepto]').forEach((i) => i.setAttribute('list', d === 'almacen' ? 'dl-articulos-compra' : ''));
     const pago = f.querySelector('[name=pago]:checked')?.value;
     f.querySelectorAll('.d-pago').forEach((e) => e.classList.toggle('oculto', !pago || pago === 'credito'));
   };
@@ -165,12 +202,17 @@ export function formularioCompra(zona, ctx, { compra = null, detalle = null, alG
       if (emp) f.empresa_factura_id.value = emp.id;
       else aviso(`La factura viene a nombre de ${x.receptor.nombre || x.receptor.rfc}: elige la razón social (y agrega su RFC en Cuentas).`);
       f.moneda.value = x.moneda; if (x.tipo_cambio) f.tipo_cambio.value = x.tipo_cambio;
+      if (x.ret_iva_pct) f.ret_iva_pct.value = x.ret_iva_pct;
+      if (x.ret_isr_pct) f.ret_isr_pct.value = x.ret_isr_pct;
       if (x.fecha) f.fecha.value = x.fecha;
       if (!recibida && leerRenglones().length === 0) {
         llenar(x.conceptos.map((k) => {
-          const art = ctx.articulos.find((a) => normalizar(a.nombre) === normalizar(k.descripcion));
-          return { concepto: art ? art.nombre : k.descripcion, cantidad: k.cantidad, unidad: k.unidad, precio: k.precio, lleva_iva: k.lleva_iva };
+          const it = exacto(fuente(), k.descripcion);
+          return { concepto: it ? it.nombre : k.descripcion, clave: it?.clave || '', desc_factura: it ? '' : k.descripcion,
+            cantidad: k.cantidad, unidad: k.unidad || it?.unidad, rubro: it?.rubro, precio: k.precio, lleva_iva: k.lleva_iva };
         }));
+        const faltan = x.conceptos.filter((k) => !exacto(fuente(), k.descripcion)).length;
+        if (faltan) aviso(`${faltan} concepto(s) de la factura no están en el catálogo: búscalos con otro nombre o agrégalos como nuevos.`);
       }
       pintarFacturas(); visibles(); totales();
       aviso(`XML leído: ${x.emisor.nombre} · ${fmt.dinero(x.total)} ${x.moneda}.`);
@@ -192,19 +234,18 @@ export function formularioCompra(zona, ctx, { compra = null, detalle = null, alG
     try {
       const d = destino();
       const renglones = recibida ? null : leerRenglones().map((r) => {
-        const art = d === 'almacen' ? ctx.articulos.find((a) => normalizar(a.nombre) === normalizar(r.concepto)) : null;
-        if (!r.cantidad || r.cantidad <= 0) throw new Error(`Escribe la cantidad de "${r.concepto || 'un renglón'}".`);
         if (!r.concepto) throw new Error('A un renglón le falta el concepto.');
+        if (!r.cantidad || r.cantidad <= 0) throw new Error(`Escribe la cantidad de "${r.concepto}".`);
+        const [tipo, id] = r.clave.split(':');
+        if (!tipo) throw new Error(`"${r.concepto}" no está elegido del catálogo: búscalo en la lista o agrégalo como nuevo.`);
+        if (d === 'almacen' && tipo === 'prod') throw new Error(`"${r.concepto}" no es artículo del almacén: elige uno del almacén o agrégalo como nuevo.`);
         if (d !== 'almacen' && !r.rubro) throw new Error(`Elige el rubro de "${r.concepto}".`);
-        return { ...r, articulo_id: art?.id ?? null, articulo_nuevo: d === 'almacen' && !art ? r.concepto : null };
+        const { clave, ...resto } = r;
+        return { ...resto, articulo_id: tipo === 'art' ? Number(id) : null, producto_id: tipo === 'prod' ? Number(id) : null,
+          articulo_nuevo: tipo === 'nuevo' && d === 'almacen' ? r.concepto : null, producto_nuevo: tipo === 'nuevo' && d !== 'almacen' ? r.concepto : null };
       });
       if (renglones && !renglones.length) throw new Error('Agrega lo que se compró.');
       if (!f.empresa_factura_id.value) throw new Error('Elige la razón social que compra.');
-      const nuevos = renglones?.filter((r) => r.articulo_nuevo) || [];
-      if (nuevos.length && !f.dataset.confirmadoNuevos) {
-        f.dataset.confirmadoNuevos = '1';
-        throw new Error(`No están en el catálogo del almacén: ${nuevos.map((r) => r.concepto).join(', ')}. Se darán de alta para revisión; vuelve a guardar para confirmar.`);
-      }
       const pago = f.querySelector('[name=pago]:checked')?.value || 'credito';
       if (!compra && pago !== 'credito') {
         if (!f.cuenta_id.value) throw new Error('Elige la cuenta de la que salió el pago.');
@@ -220,7 +261,8 @@ export function formularioCompra(zona, ctx, { compra = null, detalle = null, alG
         empresa_factura_id: f.empresa_factura_id.value, moneda: f.moneda.value, tipo_cambio: f.tipo_cambio.value, destino: d,
         almacen_id: f.almacen_id.value, granja_id: f.granja_id.value, area: f.area.value, lote_id: d === 'granja' && f.area.value === 'aves' ? f.lote_id.value : '',
         contrato_id: f.contrato_id.value, forma_pago: !compra && pago === 'contado' ? 'contado' : compra?.forma_pago || 'credito',
-        entrega: f.querySelector('[name=entrega]:checked')?.value || 'llego', notas: f.notas.value };
+        entrega: f.querySelector('[name=entrega]:checked')?.value || 'llego', notas: f.notas.value,
+        ret_iva_pct: f.ret_iva_pct.value || 0, ret_isr_pct: f.ret_isr_pct.value || 0 };
       const facs = facturas.filter((x) => x.folio || x.uuid).map(({ id, serie, folio, uuid, fecha, subtotal, iva, total, xml_ruta, pdf_ruta }) =>
         ({ id, serie, folio, uuid, fecha, subtotal, iva, total, xml_ruta, pdf_ruta }));
       if (facturas.some((x) => !x.folio && !x.uuid && (x.xml_ruta || x.pdf_ruta))) throw new Error('A una factura le falta el folio.');
