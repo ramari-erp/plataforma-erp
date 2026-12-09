@@ -70,8 +70,9 @@ from granjas g join lotes l on l.codigo = {q(LOTE)} and l.area = 'aves' where g.
                'insert into lecturas_tolvas (fecha, granja_id, caseta_id, kg, pct)\n'
                'select d.fecha, g.id, c.id, d.kg, d.pct from datos d cross join granjas g\n'
                "left join casetas c on c.granja_id = g.id and c.area = 'aves' and c.nombre = d.caseta where g.nombre = 'La Red'\n"
-               'on conflict (fecha, granja_id, coalesce(caseta_id, 0)) do update set kg = excluded.kg, pct = excluded.pct\n'
-               '  where lecturas_tolvas.capturado_por is null;\n')
+               # sin "on conflict": así sirve antes y después de 0036 (que agrega la lectura por tolva)
+               '  and not exists (select 1 from lecturas_tolvas x where x.fecha = d.fecha and x.granja_id = g.id\n'
+               '                    and x.caseta_id is not distinct from c.id);\n')
 
     # ---- Postura: días que faltan o vienen casi vacíos en el Excel ----
     campos = L.CALIDADES

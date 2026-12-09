@@ -306,3 +306,7 @@ td.notas-celda { white-space: normal; min-width: 200px; color: var(--texto-suave
 .campos-bodega .cajas-conos input { width: 100%; min-width: 0; }
 @media (max-width: 480px) { .campos-bodega { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .faltan { margin: 8px 0 0; font-size: .85rem; }
+.kg-tolva { white-space: nowrap; align-self: center; color: var(--texto-suave); font-size: .8rem; min-width: 52px; }
+.campos-dia .cajas-conos, .campos-bodega .cajas-conos { display: flex; flex-wrap: nowrap; gap: 4px; }
+.campos-dia .cajas-conos input, .campos-bodega .cajas-conos input { flex: 1 1 0; min-width: 0; width: auto; }
+@media (max-width: 480px) { .campos-dia { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

@@ -91,7 +91,11 @@ export const api = {
       if (f >= desde && f <= hasta) out.push({ fecha: f, kg, pct: Math.round(kg / 730), lecturas: 2, kg_antes: antes, kg_llego: llego, consumo_kg: antes + llego - kg, dias: 1 }); }
     return out;
   },
-  async lecturasTolvas() { return [{ caseta_id: 45, kg: 17100, pct: 46 }]; },
+  async tolvas() {
+    return [[45, 2, 18220], [46, 2, 18220], [84, 1, 12000], [85, 1, 12000], [86, 1, 12000]].flatMap(([c, n, cap], k) =>
+      Array.from({ length: n }, (_, j) => ({ id: 500 + k * 10 + j, caseta_id: c, nombre: `Tolva ${j + 1}`, capacidad_kg: cap, activa: true })));
+  },
+  async lecturasTolvas(granja) { return granja === 1 ? [{ caseta_id: null, tolva_id: null, kg: 17100, pct: 46 }] : [{ caseta_id: 84, tolva_id: 520, kg: 6000, pct: 50 }]; },
   async guardarLecturasTolvas(granja, fecha, lecturas) { window.__tolvas = { granja, fecha, lecturas }; return lecturas.length; },
   async curvaEstandar() { return Array.from({ length: 17 }, (_, k) => ({ semana: k + 1, peso_ave_min: 60 + k * 70, peso_ave_max: 64 + k * 74, peso_ave_g: 62 + k * 72, consumo_g: 9 + k * 4, mortalidad_acum_pct: 1 + k * 0.1 })); },
   async bodegaHuevo(granja, desde, hasta) {

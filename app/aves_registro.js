@@ -12,23 +12,25 @@ export function pestanaRegistro(zona, ctx, sigue) {
     <form class="filtros" id="filtros-registro">
       <label>Granja<select name="granja">${opcionesGranjas(ctx.granjas, g0.id)}</select></label>
       <label>Día<input type="date" name="fecha" value="${params.get('fecha') || hoy()}" max="${hoy()}"></label>
-      <label>Huevo en<select name="modo"><option value="piezas">Piezas</option><option value="cajas">Cajas (360 piezas)</option></select></label>
     </form>
     <div id="captura-dia"></div>
     <h2>Registro del mes</h2>
     <div id="tabla-mes"></div>`;
   const f = zona.querySelector('form'), cap = zona.querySelector('#captura-dia'), mes = zona.querySelector('#tabla-mes');
   const granja = () => ctx.granjas.find((g) => String(g.id) === f.granja.value);
-  let modo = 'piezas';
+  let tolvas = null;   // catálogo de tolvas (se carga una vez)
 
   const cargarDia = async () => {
     cargando(cap);
     try {
       const g = granja(), fecha = f.fecha.value;
-      const [inv, previos, extra] = await Promise.all([api.avesInventario(), api.avesDiario({ granja: g.id, desde: masDias(fecha, -8), hasta: fecha }),
-        g.crianza ? api.lecturasTolvas(g.id, fecha) : api.conteosBodega(g.id, fecha)]);
+      const [inv, previos, bodega, lecturas, todas] = await Promise.all([api.avesInventario(), api.avesDiario({ granja: g.id, desde: masDias(fecha, -8), hasta: fecha }),
+        g.crianza ? [] : api.conteosBodega(g.id, fecha), api.lecturasTolvas(g.id, fecha), tolvas || api.tolvas()]);
+      tolvas = todas;
       if (!sigue()) return;
-      pintarDia(cap, ctx, g, fecha, inv.filter((x) => x.granja_id === g.id), previos, () => modo, () => { cargarDia(); cargarMes(); }, extra);
+      const deLaGranja = g.casetas.flatMap((c) => tolvas.filter((t) => t.caseta_id === c.id && t.activa !== false).map((t) => ({ ...t, caseta: c.nombre })));
+      pintarDia(cap, ctx, g, fecha, inv.filter((x) => x.granja_id === g.id), previos, () => { cargarDia(); cargarMes(); },
+        { bodega, lecturas, tolvas: deLaGranja });
     } catch (e) { if (sigue()) errorEn(cap, e); }
   };
   const cargarMes = async () => {
@@ -41,37 +43,22 @@ export function pestanaRegistro(zona, ctx, sigue) {
       tablaMes(mes, granja(), filas, (d) => { f.fecha.value = d; cargarDia(); cap.scrollIntoView({ behavior: 'smooth' }); });
     } catch (e) { if (sigue()) errorEn(mes, e); }
   };
-  f.addEventListener('change', (ev) => {
-    if (ev.target.name === 'modo') {
-      const nuevo = f.modo.value;
-      cap.querySelectorAll('input[data-huevo]').forEach((i) => {
-        i.step = nuevo === 'cajas' ? 'any' : '1';
-        const v = valor(i); if (v == null || nuevo === modo) return;
-        // Se guardan las piezas exactas para que ir y volver de cajas no redondee
-        const piezas = i.dataset.piezas ? Number(i.dataset.piezas) : modo === 'cajas' ? Math.round(v * PIEZAS_CAJA) : v;
-        i.dataset.piezas = piezas;
-        i.value = nuevo === 'cajas' ? +(piezas / PIEZAS_CAJA).toFixed(2) : piezas;
-      });
-      modo = nuevo; cap.dispatchEvent(new Event('input'));
-      return;
-    }
+  f.addEventListener('change', () => {
     cargarDia(); cargarMes();
   });
   cargarDia(); cargarMes();
 }
 
-function pintarDia(cap, ctx, g, fecha, inv, previos, modo, recargar, extra = []) {
+function pintarDia(cap, ctx, g, fecha, inv, previos, recargar, { bodega = [], lecturas = [], tolvas = [] } = {}) {
   const delDia = previos.filter((x) => x.fecha === fecha);
   const general = inv.find((x) => !x.caseta_id);
   const conCaseta = inv.filter((x) => x.caseta_id && x.aves > 0);
   const porCaseta = delDia.some((x) => x.caseta_id) || (conCaseta.length > 0 && !delDia.some((x) => !x.caseta_id));
   const unidades = porCaseta
     ? g.casetas.filter((c) => conCaseta.some((x) => x.caseta_id === c.id) || delDia.some((x) => x.caseta_id === c.id))
-        .map((c) => ({ caseta_id: c.id, nombre: c.nombre, aves: inv.find((x) => x.caseta_id === c.id)?.aves ?? 0 }))
-    : [{ caseta_id: null, nombre: 'Granja completa', aves: general?.aves ?? 0 }];
+        .map((c, i) => ({ i, caseta_id: c.id, nombre: c.nombre, aves: inv.find((x) => x.caseta_id === c.id)?.aves ?? 0 }))
+    : [{ i: 0, caseta_id: null, nombre: 'Granja completa', aves: general?.aves ?? 0 }];
   const huevo = !g.crianza;
-  const factor = () => (modo() === 'cajas' ? PIEZAS_CAJA : 1);
-  const mostrar = (piezas) => (piezas == null ? '' : modo() === 'cajas' ? +(piezas / PIEZAS_CAJA).toFixed(2) : piezas);
   const prom7 = (u) => {
     const l = previos.filter((x) => x.fecha < fecha && (x.caseta_id ?? null) === u.caseta_id && x.huevos > 0).map((x) => Number(x.postura_pct));
     return l.length ? l.reduce((s, x) => s + x, 0) / l.length : null;
@@ -84,7 +71,7 @@ function pintarDia(cap, ctx, g, fecha, inv, previos, modo, recargar, extra = [])
       <button type="button" class="boton boton-chico" id="btn-repartir">Repartir aves en casetas</button><div id="zona-reparto"></div></div>` : ''}
     <form id="form-dia" class="formulario">
       <p class="nota">${yaHay ? `Ya hay registro del ${diaCorto(fecha)}: al guardar se corrige.` : `Registro del ${diaCorto(fecha)}.`}
-        ${huevo ? `Huevo en ${modo() === 'cajas' ? 'cajas de 360 piezas' : 'piezas'}.` : 'Granja de crianza: solo mortalidad.'}</p>
+        ${huevo ? 'Huevo de cada calidad en cajas (360 piezas) y el resto en número de huevos.' : 'Granja de crianza: mortalidad y peso del ave.'}</p>
       <div class="unidades-dia">${unidades.map((u, i) => {
         const r = delDia.find((x) => (x.caseta_id ?? null) === u.caseta_id) || {};
         const p7 = prom7(u);
@@ -92,7 +79,9 @@ function pintarDia(cap, ctx, g, fecha, inv, previos, modo, recargar, extra = [])
           <legend><b>${esc(u.nombre)}</b> <small>${n0.format(u.aves)} aves${p7 != null ? ` · postura 7 días ${n1.format(p7)} %` : ''}</small></legend>
           <div class="campos-dia">
             <label>Mortalidad<input type="number" name="mortalidad" min="0" step="1" inputmode="numeric" value="${r.mortalidad ?? ''}"></label>
-            ${huevo ? `${CALIDADES.map(([k, n]) => `<label>${n}<input type="number" name="${k}" data-huevo min="0" step="${modo() === 'cajas' ? 'any' : '1'}" inputmode="decimal" value="${mostrar(r[k])}"></label>`).join('')}
+            ${huevo ? `${CALIDADES.map(([k, n]) => `<label>${n}<span class="cajas-conos">
+              <input type="number" data-huevo="${k}" data-parte="cajas" min="0" step="1" inputmode="numeric" placeholder="cajas" aria-label="${n}: cajas" value="${r[k] == null ? '' : Math.floor(r[k] / PIEZAS_CAJA)}">
+              <input type="number" data-huevo="${k}" data-parte="resto" min="0" step="1" inputmode="numeric" placeholder="resto" aria-label="${n}: resto (huevos)" value="${r[k] == null ? '' : r[k] % PIEZAS_CAJA}"></span></label>`).join('')}
             <label>Peso huevo (g)<input type="number" name="peso_huevo_g" min="30" max="90" step="0.01" inputmode="decimal" value="${r.peso_huevo_g ?? ''}"></label>`
               : `<label>Peso del ave (g)<input type="number" name="peso_ave_g" min="1" max="4000" step="1" inputmode="numeric" value="${r.peso_ave_g ?? ''}"></label>`}
             <label class="campo-notas">Notas<input name="notas" value="${esc(r.notas || '')}" placeholder="Opcional"></label>
@@ -101,15 +90,18 @@ function pintarDia(cap, ctx, g, fecha, inv, previos, modo, recargar, extra = [])
         </fieldset>`;
       }).join('')}</div>
       ${huevo ? `<fieldset class="tarjeta" id="bodega-dia"><legend><b>Bodega al cierre</b> <small>conteo físico (cajas y conos de 30)</small></legend>
-        <div class="campos-bodega">${CALIDADES.map(([k, n]) => { const pz = extra.find((x) => x.calidad === k)?.piezas;
+        <div class="campos-bodega">${CALIDADES.map(([k, n]) => { const pz = bodega.find((x) => x.calidad === k)?.piezas;
           return `<label>${n}<span class="cajas-conos"><input type="number" min="0" step="1" inputmode="numeric" data-bodega="${k}" data-parte="cajas" placeholder="cajas" aria-label="${n}: cajas" value="${pz == null ? '' : Math.floor(pz / PIEZAS_CAJA)}">
             <input type="number" min="0" step="1" inputmode="numeric" data-bodega="${k}" data-parte="conos" placeholder="conos" aria-label="${n}: conos" value="${pz == null ? '' : Math.round((pz % PIEZAS_CAJA) / 30)}"></span></label>`; }).join('')}</div>
-        <p class="nota">Opcional. Con esto se compara lo que hay en bodega contra lo producido y vendido (pestaña Bodega de huevo).</p></fieldset>`
-      : `<fieldset class="tarjeta" id="tolvas-dia"><legend><b>Alimento en tolvas</b> <small>kg al revisar</small></legend>
-        <div class="campos-bodega">${g.casetas.map((c) => { const l = extra.find((x) => x.caseta_id === c.id);
-          return `<label>${esc(c.nombre)}<span class="cajas-conos"><input type="number" min="0" step="1" inputmode="numeric" data-tolva="${c.id}" data-parte="kg" placeholder="kg" aria-label="${esc(c.nombre)}: kg" value="${l?.kg ?? ''}">
-            <input type="number" min="0" max="110" step="1" inputmode="numeric" data-tolva="${c.id}" data-parte="pct" placeholder="%" aria-label="${esc(c.nombre)}: %" value="${l?.pct ?? ''}"></span></label>`; }).join('')}</div>
-        <p class="nota">Con lo que llega de planta, el sistema estima el consumo diario.</p></fieldset>`}
+        <p class="nota">Opcional. Con esto se compara lo que hay en bodega contra lo producido y vendido (pestaña Bodega de huevo).</p></fieldset>` : ''}
+      ${tolvas.length ? `<fieldset class="tarjeta" id="tolvas-dia"><legend><b>Tolvas</b> <small>% de capacidad de cada tolva al revisar</small></legend>
+        <div class="campos-bodega">${tolvas.map((t) => { const l = lecturas.find((x) => x.tolva_id === t.id);
+          const pct = l?.pct ?? (l?.kg != null ? Math.round((100 * l.kg) / t.capacidad_kg) : '');
+          return `<label>${esc(t.caseta)}${tolvas.filter((x) => x.caseta_id === t.caseta_id).length > 1 ? ` · ${esc(t.nombre)}` : ''}
+            <span class="cajas-conos"><input type="number" min="0" max="100" step="1" inputmode="numeric" data-tolva="${t.id}" data-capacidad="${t.capacidad_kg}" placeholder="%" aria-label="${esc(t.caseta)} ${esc(t.nombre)}: %" value="${pct}">
+            <small class="kg-tolva" data-kg="${t.id}"></small></span></label>`; }).join('')}</div>
+        ${lecturas.some((x) => !x.tolva_id) ? `<p class="nota">Ese día hay ${n0.format(lecturas.filter((x) => !x.tolva_id).reduce((s, x) => s + Number(x.kg), 0))} kg registrados sin tolva (del chat); al capturar por tolva se reemplazan.</p>` : ''}
+        <p class="nota">Con lo que llega de planta, el sistema estima el consumo diario.</p></fieldset>` : ''}
       <div id="confirmar-dia"></div>
       ${ctx.puedeCapturar ? `<button class="boton boton-primario" type="submit">${yaHay ? 'Guardar corrección' : 'Guardar día'}</button>` : '<p class="nota">Tienes permiso solo para ver.</p>'}
     </form>`;
@@ -117,10 +109,10 @@ function pintarDia(cap, ctx, g, fecha, inv, previos, modo, recargar, extra = [])
   const form = cap.querySelector('#form-dia');
   const leer = () => [...form.querySelectorAll('.unidad-dia')].map((fs) => {
     const u = unidades[Number(fs.dataset.i)], r = { caseta_id: u.caseta_id };
-    fs.querySelectorAll('input').forEach((i) => {
-      if (i.name === 'notas') r.notas = i.value.trim();
-      else if (i.dataset.huevo !== undefined) r[i.name] = valor(i) == null ? 0 : i.dataset.piezas ? Number(i.dataset.piezas) : Math.round(valor(i) * factor());
-      else r[i.name] = valor(i);
+    fs.querySelectorAll('input[name]').forEach((i) => { r[i.name] = i.name === 'notas' ? i.value.trim() : valor(i); });
+    CALIDADES.forEach(([k]) => {   // cajas × 360 + resto
+      const v = (p) => Number(fs.querySelector(`[data-huevo="${k}"][data-parte="${p}"]`)?.value || 0);
+      if (huevo) r[k] = v('cajas') * PIEZAS_CAJA + v('resto');
     });
     r.mortalidad = r.mortalidad || 0;
     r.huevos = CALIDADES.reduce((s, [k]) => s + (r[k] || 0), 0);
@@ -137,8 +129,11 @@ function pintarDia(cap, ctx, g, fecha, inv, previos, modo, recargar, extra = [])
         ${r.postura != null ? ` · <b class="${r.p7 != null && r.postura <= r.p7 - 5 ? 'dif-menos' : ''}">postura ${n1.format(r.postura)} %</b>` : ''}` : '';
     });
   };
-  cap.addEventListener('input', (ev) => { if (ev.target.dataset?.huevo !== undefined) delete ev.target.dataset.piezas; resumir(); });
-  resumir();
+  const kgTolvas = () => form.querySelectorAll('[data-tolva]').forEach((i) => {
+    form.querySelector(`[data-kg="${i.dataset.tolva}"]`).textContent = i.value === '' ? '' : `${n0.format((Number(i.value) / 100) * Number(i.dataset.capacidad))} kg`;
+  });
+  cap.addEventListener('input', () => { resumir(); kgTolvas(); });
+  resumir(); kgTolvas();
 
   const avisos = (renglones) => {
     const out = [];
@@ -149,6 +144,8 @@ function pintarDia(cap, ctx, g, fecha, inv, previos, modo, recargar, extra = [])
       if (r.postura != null && r.p7 != null && r.huevos > 0 && r.postura <= r.p7 - 10) out.push(`${n}: postura ${n1.format(r.postura)} %, ${n1.format(r.p7 - r.postura)} puntos abajo de su promedio de 7 días.`);
       if (r.u.aves > 0 && r.mortalidad > r.u.aves * 0.005) out.push(`${n}: mortalidad de ${n0.format(r.mortalidad)} aves (${n2.format((100 * r.mortalidad) / r.u.aves)} %).`);
       if (r.mortalidad > r.u.aves) out.push(`${n}: la mortalidad es mayor que las aves que hay.`);
+      if (huevo) CALIDADES.forEach(([k, c]) => { const rs = Number(form.querySelector(`.unidad-dia[data-i="${r.u.i}"] [data-huevo="${k}"][data-parte="resto"]`)?.value || 0);
+        if (rs >= PIEZAS_CAJA) out.push(`${n}: el resto de ${c} es de ${n0.format(rs)} huevos (más de una caja).`); });
     });
     return out;
   };
@@ -173,8 +170,9 @@ function pintarDia(cap, ctx, g, fecha, inv, previos, modo, recargar, extra = [])
         return v('cajas') === '' && v('conos') === '' ? null : { calidad: k, piezas: Number(v('cajas') || 0) * PIEZAS_CAJA + Number(v('conos') || 0) * 30 };
       }).filter(Boolean);
       if (bod.length) await api.guardarBodegaHuevo(g.id, fecha, bod);
-      const tol = [...form.querySelectorAll('[data-tolva][data-parte="kg"]')].filter((i) => i.value !== '')
-        .map((i) => ({ caseta_id: Number(i.dataset.tolva), kg: Number(i.value), pct: form.querySelector(`[data-tolva="${i.dataset.tolva}"][data-parte="pct"]`).value || null }));
+      const tol = [...form.querySelectorAll('[data-tolva]')]
+        .filter((i) => i.value !== '' || lecturas.some((x) => x.tolva_id === Number(i.dataset.tolva)))   // vacío = quitar la del día
+        .map((i) => ({ tolva_id: Number(i.dataset.tolva), pct: i.value === '' ? null : Number(i.value) }));
       if (tol.length) await api.guardarLecturasTolvas(g.id, fecha, tol);
       aviso(`Registro del ${diaCorto(fecha)} guardado.`);
       recargar();

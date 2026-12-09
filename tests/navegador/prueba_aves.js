@@ -44,13 +44,15 @@ const FALSAS = { '/app/api.js': 'api_falsa_aves.js', '/app/api_falsa_granjas.js'
     await pg.selectOption('#filtros-registro [name=granja]', '7'); await pg.waitForSelector('#form-dia .unidad-dia:nth-child(3)');
     console.log(nombre, 'casetas en el formulario:', await pg.$$eval('.unidad-dia legend', (l) => l.map((x) => x.textContent.replace(/\s+/g, ' ').trim()).join(' | ')));
     await pg.click('.unidad-dia[data-i="0"] [name=mortalidad]'); await pg.keyboard.type('5');
-    await pg.click('.unidad-dia[data-i="0"] [name=huevo_linea]'); await pg.keyboard.type('9000');
-    await pg.click('.unidad-dia[data-i="0"] [name=huevo_roto]'); await pg.keyboard.type('120');
+    await pg.fill('.unidad-dia[data-i="0"] [data-huevo="huevo_linea"][data-parte="cajas"]', ''); await pg.click('.unidad-dia[data-i="0"] [data-huevo="huevo_linea"][data-parte="cajas"]'); await pg.keyboard.type('25');
+    await pg.fill('.unidad-dia[data-i="0"] [data-huevo="huevo_linea"][data-parte="resto"]', ''); await pg.click('.unidad-dia[data-i="0"] [data-huevo="huevo_linea"][data-parte="resto"]'); await pg.keyboard.type('17');
+    await pg.fill('.unidad-dia[data-i="0"] [data-huevo="huevo_roto"][data-parte="cajas"]', ''); await pg.fill('.unidad-dia[data-i="0"] [data-huevo="huevo_roto"][data-parte="resto"]', '');
+    await pg.click('.unidad-dia[data-i="0"] [data-huevo="huevo_roto"][data-parte="resto"]'); await pg.keyboard.type('120');
     await pg.click('.unidad-dia[data-i="0"] [name=peso_huevo_g]'); await pg.keyboard.type('61.5');
     console.log(nombre, 'resumen caseta 1:', (await pg.textContent('.unidad-dia[data-i="0"] .resumen-unidad')).replace(/\s+/g, ' ').trim());
-    await pg.selectOption('#filtros-registro [name=modo]', 'cajas');
-    console.log(nombre, 'en cajas, línea =', await pg.inputValue('.unidad-dia[data-i="0"] [name=huevo_linea]'));
-    await pg.selectOption('#filtros-registro [name=modo]', 'piezas');
+    console.log(nombre, 'tolvas Paraíso:', await pg.$$eval('#tolvas-dia label', (l) => l.map((x) => x.innerText.replace(/\s+/g, ' ').trim()).join(' | ')));
+    await pg.click('[data-tolva="530"]'); await pg.keyboard.type('75');
+    console.log(nombre, 'kg tolva caseta 2:', await pg.textContent('[data-kg="530"]'));
     console.log(nombre, 'bodega cargada línea:', await pg.inputValue('[data-bodega="huevo_linea"][data-parte="cajas"]'), 'cajas', await pg.inputValue('[data-bodega="huevo_linea"][data-parte="conos"]'), 'conos');
     await pg.click('[data-bodega="huevo_roto"][data-parte="cajas"]'); await pg.keyboard.type('3');
     await pg.click('[data-bodega="huevo_roto"][data-parte="conos"]'); await pg.keyboard.type('4');
@@ -59,6 +61,7 @@ const FALSAS = { '/app/api.js': 'api_falsa_aves.js', '/app/api_falsa_granjas.js'
     await pg.click('#btn-confirmar-dia'); await pg.waitForFunction(() => window.__dia);
     console.log(nombre, 'guardado:', JSON.stringify(await pg.evaluate(() => ({ g: window.__dia.granja, r: window.__dia.renglones[0] }))));
     await pg.waitForFunction(() => window.__bodega);
+    console.log(nombre, 'tolvas guardadas:', JSON.stringify(await pg.evaluate(() => window.__tolvas)));
     console.log(nombre, 'bodega guardada:', JSON.stringify(await pg.evaluate(() => window.__bodega.conteos)));
     console.log(nombre, 'tabla del mes filas:', await pg.$$eval('.tabla-mes-aves tbody tr', (l) => l.length));
     await anchoMax('registro');
@@ -67,9 +70,10 @@ const FALSAS = { '/app/api.js': 'api_falsa_aves.js', '/app/api_falsa_granjas.js'
     await pg.selectOption('#filtros-registro [name=granja]', '1'); await pg.waitForSelector('#tolvas-dia');
     await pg.click('.unidad-dia [name=mortalidad]'); await pg.keyboard.type('14');
     await pg.click('.unidad-dia [name=peso_ave_g]'); await pg.keyboard.type('599');
-    await pg.click('[data-tolva="46"][data-parte="kg"]'); await pg.keyboard.type('15300');
-    await pg.click('[data-tolva="46"][data-parte="pct"]'); await pg.keyboard.type('42');
-    await pg.evaluate(() => { window.__dia = null; });
+    console.log(nombre, 'aviso del chat:', (await pg.textContent('#tolvas-dia')).includes('sin tolva'));
+    await pg.click('[data-tolva="510"]'); await pg.keyboard.type('46');
+    await pg.click('[data-tolva="511"]'); await pg.keyboard.type('42');
+    await pg.evaluate(() => { window.__dia = null; window.__tolvas = null; });
     await pg.click('#form-dia button[type=submit]'); await pg.waitForFunction(() => window.__tolvas);
     console.log(nombre, 'crianza guardada:', JSON.stringify(await pg.evaluate(() => [window.__dia?.renglones[0], window.__tolvas.lecturas])));
     // Durazno se captura completa: ofrece repartir

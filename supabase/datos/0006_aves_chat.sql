@@ -144,8 +144,8 @@ with datos (fecha, caseta, kg, pct) as (values
 insert into lecturas_tolvas (fecha, granja_id, caseta_id, kg, pct)
 select d.fecha, g.id, c.id, d.kg, d.pct from datos d cross join granjas g
 left join casetas c on c.granja_id = g.id and c.area = 'aves' and c.nombre = d.caseta where g.nombre = 'La Red'
-on conflict (fecha, granja_id, coalesce(caseta_id, 0)) do update set kg = excluded.kg, pct = excluded.pct
-  where lecturas_tolvas.capturado_por is null;
+  and not exists (select 1 from lecturas_tolvas x where x.fecha = d.fecha and x.granja_id = g.id
+                    and x.caseta_id is not distinct from c.id);
 
 with datos (fecha, granja, mortalidad, huevo_linea, huevo_semisucio, huevo_sucio, huevo_jumbo, huevo_roto, huevo_blando, peso) as (values
   (date '2026-11-26', 'Durazno', 91, 104744, 7278, 2546, 877, 3996, 815, 63.44),

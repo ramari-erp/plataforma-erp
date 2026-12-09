@@ -441,7 +441,7 @@ export const api = {
     return ok(await sb.rpc('kg_esperados_curva', { p_lote: lote, p_desde: desde, p_semana_desecho: semanaDesecho ?? null, p_desempeno: null }));
   },
   async tolvasAves(granja, desde, hasta) { return ok(await sb.rpc('tolvas_aves', { p_granja: granja, p_desde: desde, p_hasta: hasta })); },
-  async lecturasTolvas(granja, fecha) { return ok(await sb.from('lecturas_tolvas').select('caseta_id,kg,pct').eq('granja_id', granja).eq('fecha', fecha)); },
+  async lecturasTolvas(granja, fecha) { return ok(await sb.from('lecturas_tolvas').select('caseta_id,tolva_id,kg,pct').eq('granja_id', granja).eq('fecha', fecha)); },
   async guardarLecturasTolvas(granja, fecha, lecturas) {
     return ok(await sb.rpc('guardar_lecturas_tolvas', { p_granja: granja, p_fecha: fecha, p_lecturas: lecturas }));
   },

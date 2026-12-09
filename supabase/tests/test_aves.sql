@@ -131,3 +131,12 @@ select editar_parvada((select lote_id from v_parvadas where codigo = 'LA RED OCT
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000041';
 select codigo, etapa, aves_recibidas, costo_compra, round(costo_compra / aves_recibidas, 2) as por_pollita, notas from v_parvadas where codigo = 'LA RED OCT 2026';
 select rubro, importe from costo_crianza((select lote_id from v_parvadas where codigo = 'LA RED OCT 2026'));
+
+-- 0036: lectura por tolva en % (kg con la capacidad); reemplaza la del chat (sin tolva) de ese día
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000041';
+select fecha, kg from tolvas_aves(gr('La Red'), '2026-12-06', '2026-12-06');
+select guardar_lecturas_tolvas(gr('La Red'), '2026-12-06', (select jsonb_agg(jsonb_build_object('tolva_id', t.id, 'pct', 50)) from tolvas t
+  join casetas c on c.id = t.caseta_id where c.granja_id = gr('La Red') and c.area = 'aves'));
+select c.nombre as caseta, t.nombre as tolva, l.pct, l.kg from lecturas_tolvas l left join tolvas t on t.id = l.tolva_id left join casetas c on c.id = l.caseta_id
+ where l.granja_id = gr('La Red') and l.fecha = '2026-12-06' order by 1, 2;
+select fecha, kg from tolvas_aves(gr('La Red'), '2026-12-06', '2026-12-06');
