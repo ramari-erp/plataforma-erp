@@ -9,7 +9,7 @@ set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000
 insert into proveedores (nombre) values ('LANDUS');
 -- Contrato de 60 t de soya en USD
 insert into contratos_mp (folio, proveedor_id, materia_prima_id, kg_contratados, moneda, precio)
-select 'SOY-1', p.id, m.id, 60000, 'USD', 0.36 from proveedores p, materias_primas m where m.nombre = 'PASTA DE SOYA';
+select 'SOY-1', p.id, m.id, 60000, 'USD', 0.36 from proveedores p, materias_primas m where m.nombre = 'PASTA DE SOYA' and p.nombre = 'LANDUS';
 -- 3 llegadas: 30 t (completa), 25 t con TC provisional y sin factura, 10 t (5 t de excedente)
 insert into llegadas_mp (fecha, materia_prima_id, contrato_id, kg_neto, precio_kg, tipo_cambio, factura)
 select '2026-11-18', id, 1, 30000, round(0.36 * 18.10, 4), 18.10, 'F-100' from materias_primas where nombre = 'PASTA DE SOYA';

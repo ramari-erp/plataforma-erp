@@ -74,6 +74,9 @@ Todo en español: tablas, columnas, interfaz y mensajes.
   Actualizar inventario (0031): `actualizar_inventario_alm(almacén, fecha, [{articulo_id, cantidad, costo_unitario}])` corrige el
   INICIAL (inicial = contado − movimientos hasta esa fecha, fechado al inicio del kárdex) sin generar faltantes; bitácora
   `arranques_alm`. Para diferencias/robos se usa el corte semanal (conteos con ajuste).
+  Precios y proveedores (datos/0008): `scripts/generar_precios_almacen.py` lee docs/compras/Reporte_de_Compras_2026.xlsx (CONTPAQi,
+  compras por proveedor) → proveedores (giro por prefijo de código) y costo de artículos sin precio (promedio sin IVA; solo
+  equivalentes claros en `PRECIOS`; solo llena `inventario_inicial_alm.costo_unitario` null y re-sincroniza).
   Medicamentos del alimento llegan directo a planta (no pasan por almacén); el empaque de huevo llega directo a los
   almacenes de aves de Durazno, Paraíso y Princesita (entradas en el almacén de la granja).
 - Granjas → granja → "Lo que entró" (0029, granjas.js): `entradas_granja(granja, desde, hasta)` (security definer; respeta
