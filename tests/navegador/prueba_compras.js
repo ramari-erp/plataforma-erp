@@ -15,6 +15,7 @@ const XML = `<?xml version="1.0" encoding="UTF-8"?>
   <cfdi:Impuestos TotalImpuestosTrasladados="640.00"><cfdi:Traslados><cfdi:Traslado Base="4000.00" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="640.00"/></cfdi:Traslados></cfdi:Impuestos>
   <cfdi:Complemento><tfd:TimbreFiscalDigital UUID="bbbb-2222-cccc"/></cfdi:Complemento>
 </cfdi:Comprobante>`;
+const txt2 = async (pg, s) => (await pg.textContent(s)).replace(/\s+/g, ' ').trim();
 (async () => {
   const b = await chromium.launch();
   for (const [nombre, vp] of [['escritorio', { width: 1280, height: 900 }], ['celular', { width: 390, height: 844 }]]) {
@@ -36,13 +37,17 @@ const XML = `<?xml version="1.0" encoding="UTF-8"?>
     console.log(nombre, 'del XML:', await pg.inputValue('#form-compra [name=proveedor]'), '|', await pg.inputValue('#form-compra [name=proveedor_rfc]'), '| razón',
       await pg.$eval('#form-compra [name=empresa_factura_id]', (s) => s.selectedOptions[0].textContent), '|', (await pg.textContent('#totales-compra')).replace(/\s+/g, ' '));
     console.log(nombre, 'renglones:', await pg.$$eval('#renglones-compra tbody tr', (l) => l.map((tr) => `${tr.querySelector('[name=concepto]').value} ${tr.querySelector('[name=lleva_iva]').checked ? 'IVA' : 'sin IVA'}`).join(' | ')));
+    if (await pg.isVisible('#renglones-compra tbody tr >> nth=0 >> [name=piezas]')) {
+      await pg.fill('#renglones-compra tbody tr >> nth=0 >> [name=piezas]', '100');
+      console.log(nombre, 'importe por paquete:', await txt2(pg, '#renglones-compra tbody tr >> nth=0 >> .importe'));
+    }
     await pg.check('#form-compra [name=pago][value=parcial]');
     await pg.selectOption('#form-compra [name=cuenta_id]', '2'); await pg.fill('#form-compra [name=monto_pago]', '3000');
     await pg.setInputFiles('#form-compra [name=comprobantes]', { name: 'nota.jpg', mimeType: 'image/jpeg', buffer: Buffer.from([255, 216, 255]) });
     await pg.click('#form-compra button[type=submit]');   // primero avisa del artículo nuevo
     await pg.waitForTimeout(200);
     await pg.click('#form-compra button[type=submit]'); await pg.waitForFunction(() => window.__egreso);
-    console.log(nombre, 'compra:', JSON.stringify(await pg.evaluate(() => ({ d: window.__compra.compra.destino, r: window.__compra.renglones.map((x) => [x.articulo_id, x.articulo_nuevo, x.lleva_iva]), f: window.__compra.facturas }))));
+    console.log(nombre, 'compra:', JSON.stringify(await pg.evaluate(() => ({ d: window.__compra.compra.destino, r: window.__compra.renglones.map((x) => [x.articulo_id, x.articulo_nuevo, x.lleva_iva, x.piezas_por_unidad]), f: window.__compra.facturas }))));
     console.log(nombre, 'pago con la compra:', JSON.stringify(await pg.evaluate(() => [window.__egreso.aplicaciones, window.__comprobantes, window.__subidos])));
     // Compra para granja (sin IVA), rubro obligatorio
     await pg.check('#form-compra [name=destino][value=granja]');

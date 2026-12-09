@@ -1,12 +1,13 @@
-// Almacén: pedidos de granja, entradas, salidas, existencias, corte semanal, cargos a granjas y catálogo de artículos.
+// Almacén: pedidos de granja, entradas, salidas, existencias, corte semanal, cargos a granjas y artículos y precios.
 import { api } from './api.js';
 import { esc, fmt, hoy, aviso, cargando, errorEn } from './ui.js';
 import { sesion } from './sesion.js';
 import { normalizar } from './materias.js';
-import { cargarContexto, CATEGORIAS, UNIDADES, nombreArea, cant, numero, opcionesAlmacen, opcionesGranja } from './almacen_comun.js';
+import { cargarContexto, CATEGORIAS, nombreArea, cant, numero, opcionesAlmacen, opcionesGranja } from './almacen_comun.js';
 import { seccionPedidos } from './almacen_pedidos.js';
 import { seccionEntradas, seccionSalidas } from './almacen_movimientos.js';
 import { seccionCorte } from './almacen_corte.js';
+import { seccionArticulosPrecios } from './almacen_precios.js';
 
 const SECCIONES = [
   { codigo: 'pedidos', nombre: 'Pedidos de granja', ver: () => sesion.puedeVer('almacen') || sesion.puedeVer('almacen_granja') },
@@ -16,7 +17,7 @@ const SECCIONES = [
   { codigo: 'existencias', nombre: 'Existencias', ver: () => sesion.puedeVer('almacen') || sesion.puedeVer('almacen_granja') },
   { codigo: 'corte', nombre: 'Corte semanal', ver: () => sesion.puedeVer('almacen') || sesion.puedeVer('almacen_granja') },
   { codigo: 'cargos', nombre: 'Cargos a granjas', ver: () => sesion.puedeVer('almacen') },
-  { codigo: 'articulos', nombre: 'Artículos', ver: () => sesion.puedeVer('almacen') },
+  { codigo: 'articulos', nombre: 'Artículos y precios', ver: () => sesion.puedeVer('almacen') },
 ];
 
 export function pantallaAlmacen(cont, seccion) {
@@ -35,7 +36,7 @@ export function pantallaAlmacen(cont, seccion) {
   cargando(zona);
   cargarContexto().then((ctx) => {
     if (!vivo) return;
-    const f = { pedidos: seccionPedidos, porllegar: porLlegar, entradas: seccionEntradas, salidas: seccionSalidas, existencias, corte: seccionCorte, cargos, articulos }[actual.codigo];
+    const f = { pedidos: seccionPedidos, porllegar: porLlegar, entradas: seccionEntradas, salidas: seccionSalidas, existencias, corte: seccionCorte, cargos, articulos: seccionArticulosPrecios }[actual.codigo];
     soltar = f(zona, ctx) || (() => {});
   }).catch((e) => errorEn(zona, e));
   return () => { vivo = false; soltar(); };
@@ -139,41 +140,6 @@ function cargos(zona, ctx) {
   pintar();
 }
 
-// ---------- Catálogo de artículos ----------
-function articulos(zona, ctx) {
-  const puede = sesion.puedeCapturar('almacen');
-  zona.innerHTML = `
-    <p class="nota">Unidad, categoría y mínimo de cada artículo. Los que dan de alta los capturistas quedan <b>por revisar</b> hasta que el administrador los acepta.</p>
-    <form class="filtros"><label>Buscar<input name="buscar" placeholder="Nombre o código"></label>
-      <label class="casilla"><input type="checkbox" name="revisar"> Solo por revisar</label></form>
-    <div id="lista-articulos"></div>`;
-  const f = zona.querySelector('form');
-  const lista = zona.querySelector('#lista-articulos');
-  const pintar = () => {
-    const t = normalizar(f.buscar.value);
-    const vis = ctx.articulos.filter((a) => (!t || normalizar(`${a.codigo || ''} ${a.nombre}`).includes(t)) && (!f.revisar.checked || !a.revisado))
-      .sort((a, b) => Number(a.revisado) - Number(b.revisado) || a.nombre.localeCompare(b.nombre)).slice(0, 300);
-    lista.innerHTML = `<div class="tabla-scroll"><table class="tabla-captura"><thead><tr><th>Artículo</th><th>Unidad</th><th>Categoría</th><th class="num">Mínimo</th><th></th></tr></thead>
-      <tbody>${vis.map((a) => `<tr data-id="${a.id}"><td>${esc(a.nombre)}<small>${esc(a.codigo || '')} ${a.revisado ? '' : '<span class="estado estado-parcial">Por revisar</span>'}</small></td>
-        <td><select name="unidad" ${puede ? '' : 'disabled'}>${[...new Set([a.unidad, ...UNIDADES])].map((u) => `<option ${u === a.unidad ? 'selected' : ''}>${esc(u)}</option>`).join('')}</select></td>
-        <td><select name="categoria" ${puede ? '' : 'disabled'}>${CATEGORIAS.map((c) => `<option ${c === a.categoria ? 'selected' : ''}>${c}</option>`).join('')}</select></td>
-        <td class="num"><input type="number" class="celda-num" name="minimo" min="0" step="any" value="${a.minimo ?? ''}" ${puede ? '' : 'disabled'} aria-label="Mínimo"></td>
-        <td class="acciones">${puede ? `<button type="button" class="boton boton-chico" data-guardar>Guardar</button>` : ''}${sesion.esAdmin() && !a.revisado ? '<button type="button" class="boton boton-chico boton-primario" data-aceptar>Aceptar</button>' : ''}</td></tr>`).join('')}</tbody></table></div>
-      ${vis.length === 300 ? '<p class="nota">Se muestran los primeros 300; usa el buscador.</p>' : ''}`;
-  };
-  lista.addEventListener('click', async (ev) => {
-    const tr = ev.target.closest('tr[data-id]');
-    if (!tr) return;
-    const a = ctx.articulos.find((x) => String(x.id) === tr.dataset.id);
-    const cambios = ev.target.closest('[data-aceptar]') ? { revisado: true }
-      : ev.target.closest('[data-guardar]') ? { unidad: tr.querySelector('[name=unidad]').value, categoria: tr.querySelector('[name=categoria]').value, minimo: numero(tr.querySelector('[name=minimo]').value) } : null;
-    if (!cambios) return;
-    try { await api.actualizarArticulo(a.id, cambios); Object.assign(a, cambios); aviso(`${a.nombre}: guardado.`); pintar(); } catch (e) { aviso(e.message, 'error'); }
-  });
-  f.addEventListener('input', pintar);
-  pintar();
-}
-
 // ---------- Actualizar inventario: conteo completo que corrige el inventario de arranque ----------
 function actualizarInventario(zona, ctx, almacenId, existencias, alTerminar) {
   const almacen = ctx.almacenes.find((a) => a.id === almacenId);
@@ -251,14 +217,16 @@ function porLlegar(zona, ctx) {
       if (!vivo) return;
       const compras = [...new Map(filas.map((r) => [r.compra_id, r])).values()];
       const puede = (alm) => ctx.almacenesCaptura.some((a) => a.id === alm);
+      const uni = (r) => (Number(r.piezas_por_unidad) > 1 ? 'paquetes' : r.unidad);
       z.innerHTML = compras.length ? compras.map((c) => {
         const rs = filas.filter((r) => r.compra_id === c.compra_id);
         return `<article class="tarjeta margen-arriba compra-por-llegar" data-compra="${c.compra_id}">
           <h3>${esc(c.proveedor)} <small>Compra #${c.compra_id} · ${fmt.fecha(c.fecha)} · ${esc(c.almacen)}${c.facturas ? ` · Factura ${esc(c.facturas)}` : ''}</small></h3>
           <p><span class="estado ${c.dias >= 7 ? 'estado-pendiente' : 'estado-parcial'}">${c.dias} días esperando</span></p>
           <div class="tabla-scroll"><table class="tabla-captura"><thead><tr><th>Artículo</th><th class="num">Se compró</th><th class="num">Ya llegó</th><th class="num">Falta</th><th class="num">Llegó ahora</th></tr></thead>
-          <tbody>${rs.map((r) => `<tr><td>${esc(r.articulo)}</td><td class="num">${cant(r.cantidad, r.unidad)}</td><td class="num">${cant(r.recibida, r.unidad)}</td>
-            <td class="num">${cant(r.pendiente, r.unidad)}</td><td class="num">${puede(c.almacen_id) ? `<input type="number" class="celda-num" min="0" max="${r.pendiente}" step="any" data-renglon="${r.renglon_id}" value="${Number(r.pendiente)}" aria-label="Llegó de ${esc(r.articulo)}">` : '—'}</td></tr>`).join('')}</tbody></table></div>
+          <tbody>${rs.map((r) => `<tr><td>${esc(r.articulo)}${Number(r.piezas_por_unidad) > 1 ? `<small>paquetes de ${cant(r.piezas_por_unidad)}: entran ${cant(r.pendiente * r.piezas_por_unidad)} piezas</small>` : ''}</td>
+            <td class="num">${cant(r.cantidad, uni(r))}</td><td class="num">${cant(r.recibida, uni(r))}</td>
+            <td class="num">${cant(r.pendiente, uni(r))}</td><td class="num">${puede(c.almacen_id) ? `<input type="number" class="celda-num" min="0" max="${r.pendiente}" step="any" data-renglon="${r.renglon_id}" value="${Number(r.pendiente)}" aria-label="Llegó de ${esc(r.articulo)}">` : '—'}</td></tr>`).join('')}</tbody></table></div>
           ${puede(c.almacen_id) ? `<div class="en-linea margen-arriba"><label>Fecha<input type="date" name="fecha" value="${hoy()}" max="${hoy()}"></label>
             <label>Notas<input name="notas" placeholder="Opcional"></label><button type="button" class="boton boton-primario" data-recibir>Confirmar lo que llegó</button></div>` : ''}</article>`;
       }).join('') : '<p class="vacio">No hay compras pendientes de llegar.</p>';

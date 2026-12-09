@@ -45,8 +45,9 @@ export function formularioCompra(zona, ctx, { compra = null, detalle = null, alG
     ${recibida ? '<p class="caja caja-info">El almacén ya recibió parte de esta compra: sus artículos ya no se cambian aquí.</p>' : ''}
     <datalist id="dl-articulos-compra">${ctx.articulos.map((a) => `<option value="${esc(a.nombre)}">`).join('')}</datalist>
     <div class="tabla-scroll"><table class="tabla-captura" id="renglones-compra"><thead><tr><th>Concepto o artículo</th><th class="no-almacen">Rubro</th>
-      <th class="num">Cantidad</th><th>Unidad</th><th class="num">Precio</th><th>IVA 16 %</th><th class="num">Importe</th><th></th></tr></thead><tbody></tbody>
-      <tfoot><tr><td colspan="8" class="num" id="totales-compra"></td></tr></tfoot></table></div>
+      <th class="num">Cantidad</th><th>Unidad</th><th class="num solo-almacen">Piezas por paquete</th><th class="num">Precio</th><th>IVA 16 %</th><th class="num">Importe</th><th></th></tr></thead><tbody></tbody>
+      <tfoot><tr><td colspan="9" class="num" id="totales-compra"></td></tr></tfoot></table></div>
+    <p class="nota d-almacen">En almacén todo sale por pieza: si se compra en paquete (caja de 100 agujas), escribe los paquetes, el precio del paquete y cuántas piezas trae. Al recibir entran las piezas a su costo por pieza.</p>
     ${recibida ? '' : '<button type="button" class="boton boton-chico" data-mas>+ Otro renglón</button>'}
     <h3>Facturas</h3>
     <div id="facturas-compra"></div>
@@ -72,6 +73,7 @@ export function formularioCompra(zona, ctx, { compra = null, detalle = null, alG
     <td class="no-almacen"><select name="rubro" aria-label="Rubro" ${recibida ? 'disabled' : ''}>${opciones(RUBROS.map((x) => [x, x[0].toUpperCase() + x.slice(1)]), r.rubro, 'Rubro…')}</select></td>
     <td class="num"><input type="number" class="celda-num" name="cantidad" min="0" step="any" value="${r.cantidad ?? ''}" aria-label="Cantidad" ${recibida ? 'disabled' : ''}></td>
     <td><input name="unidad" class="celda-corta" value="${esc(r.unidad || '')}" aria-label="Unidad" ${recibida ? 'disabled' : ''}></td>
+    <td class="num solo-almacen"><input type="number" class="celda-num" name="piezas" min="1" step="any" value="${Number(r.piezas_por_unidad) > 1 ? Number(r.piezas_por_unidad) : ''}" placeholder="1" aria-label="Piezas por paquete" ${recibida ? 'disabled' : ''}></td>
     <td class="num"><input type="number" class="celda-num" name="precio" min="0" step="any" value="${r.precio ?? ''}" aria-label="Precio sin IVA" ${recibida ? 'disabled' : ''}></td>
     <td><label class="casilla"><input type="checkbox" name="lleva_iva" ${r.lleva_iva === false ? '' : 'checked'} ${recibida ? 'disabled' : ''}> IVA</label></td>
     <td class="num importe">—</td>
@@ -82,13 +84,15 @@ export function formularioCompra(zona, ctx, { compra = null, detalle = null, alG
   const leerRenglones = () => [...cuerpo.querySelectorAll('tr')].map((tr) => {
     const v = (n) => tr.querySelector(`[name=${n}]`);
     return { concepto: v('concepto').value.trim(), rubro: v('rubro').value, cantidad: Number(v('cantidad').value || 0), unidad: v('unidad').value.trim(),
-      precio: Number(v('precio').value || 0), lleva_iva: v('lleva_iva').checked };
+      precio: Number(v('precio').value || 0), lleva_iva: v('lleva_iva').checked, piezas_por_unidad: Number(v('piezas').value || 1) };
   }).filter((r) => r.concepto || r.cantidad);
   const totales = () => {
     let sub = 0, iva = 0;
     cuerpo.querySelectorAll('tr').forEach((tr) => {
       const imp = Number(tr.querySelector('[name=cantidad]').value || 0) * Number(tr.querySelector('[name=precio]').value || 0);
-      tr.querySelector('.importe').textContent = imp ? fmt.dinero(imp) : '—';
+      const pz = destino() === 'almacen' ? Number(tr.querySelector('[name=piezas]').value || 1) : 1;
+      const cantidad = Number(tr.querySelector('[name=cantidad]').value || 0);
+      tr.querySelector('.importe').innerHTML = imp ? `${fmt.dinero(imp)}${pz > 1 && cantidad ? `<small>${cantidad * pz} piezas a ${fmt.dinero(imp / (cantidad * pz))}</small>` : ''}` : '—';
       sub += imp; if (tr.querySelector('[name=lleva_iva]').checked) iva += imp * 0.16;
     });
     f.querySelector('#totales-compra').innerHTML = `Subtotal ${fmt.dinero(sub)} · IVA ${fmt.dinero(iva)} · <b>Total ${fmt.dinero(sub + iva)} ${f.moneda.value}</b>`;
@@ -113,13 +117,21 @@ export function formularioCompra(zona, ctx, { compra = null, detalle = null, alG
     f.querySelectorAll('.d-pollita').forEach((e) => e.classList.toggle('oculto', d !== 'granja' || f.area.value !== 'aves' || !ctx.parvadas.length));
     f.querySelectorAll('.d-llega').forEach((e) => e.classList.toggle('oculto', d === 'almacen'));
     f.querySelectorAll('.no-almacen').forEach((e) => e.classList.toggle('oculto', d === 'almacen'));
+    f.querySelectorAll('.solo-almacen').forEach((e) => e.classList.toggle('oculto', d !== 'almacen'));
     f.querySelectorAll('.solo-usd').forEach((e) => e.classList.toggle('oculto', f.moneda.value !== 'USD'));
     cuerpo.querySelectorAll('[name=concepto]').forEach((i) => i.setAttribute('list', d === 'almacen' ? 'dl-articulos-compra' : ''));
     const pago = f.querySelector('[name=pago]:checked')?.value;
     f.querySelectorAll('.d-pago').forEach((e) => e.classList.toggle('oculto', !pago || pago === 'credito'));
   };
   pintarFacturas(); visibles(); totales();
-  f.addEventListener('input', totales);
+  f.addEventListener('input', (ev) => {
+    if (ev.target.name === 'concepto' && destino() === 'almacen') {   // sugiere las piezas por paquete con que se compró antes
+      const art = ctx.articulos.find((a) => normalizar(a.nombre) === normalizar(ev.target.value));
+      const pz = ev.target.closest('tr').querySelector('[name=piezas]');
+      if (art?.piezas_por_paquete > 1 && !pz.value) pz.value = Number(art.piezas_por_paquete);
+    }
+    totales();
+  });
   f.addEventListener('change', (ev) => { visibles(); totales(); if (ev.target.name === 'pago' && ev.target.value === 'contado') f.monto_pago.value = totales().total.toFixed(2); });
   f.addEventListener('click', (ev) => {
     if (ev.target.closest('[data-mas]')) cuerpo.insertAdjacentHTML('beforeend', fila());

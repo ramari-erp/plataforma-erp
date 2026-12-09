@@ -486,8 +486,19 @@ with datos (clave, producto_compras, precio) as (values
   ('AL0034', 'EXPECTRIM CONCENTRADO', 4020.48),
   ('AL0032', 'ECO-FLOR 10% ORAL DE 20 LTS', 2407.74),
   ('AL0031', 'NORFLORDES 200 LQ', 6720.0),
-  ('AL0041', 'FOSFODES 100 LQ 20 LTS', 6200.0),
   ('AL0161', 'DERMOCLEEN DESINFECTANTE', 392.94),
+  ('AL0043', 'GERMI-ZOO PLUS', 744.23),
+  ('AL0104', 'AGUJA DESECHABLE C/100', 0.6735),
+  ('AL0118', 'AGUJA DESECHABLE C/100', 0.6735),
+  ('AL0119', 'AGUJA DESECHABLE C/100', 0.6735),
+  ('AL0121', 'AGUJA DESECHABLE C/100', 0.6735),
+  ('AL0162', 'BOTAS EXTRAS FUERTES', 354.51),
+  ('AL0163', 'BOTAS EXTRAS FUERTES', 354.51),
+  ('AL0164', 'BOTAS EXTRAS FUERTES', 354.51),
+  ('AL0165', 'BOTAS EXTRAS FUERTES', 354.51),
+  ('AL0166', 'BOTAS EXTRAS FUERTES', 354.51),
+  ('AL0167', 'BOTAS EXTRAS FUERTES', 354.51),
+  ('AL0168', 'BOTAS EXTRAS FUERTES', 354.51),
   ('AL0372', 'ROMA DET 10K', 312.49),
   ('AL0159', 'GEL LUBRICANTE', 71.21),
   ('AL0200', 'CINTA DE TEFLON', 8.18),
@@ -510,6 +521,16 @@ with datos (clave, producto_compras, precio) as (values
 )
 update inventario_inicial_alm i set costo_unitario = arts.precio
 from arts where i.articulo_id = arts.id and i.costo_unitario is null;
+
+-- 3) Precios que se quitan (se ponen cuando llegue la siguiente factura).
+update inventario_inicial_alm i set costo_unitario = null from articulos a
+where a.id = i.articulo_id and a.codigo = 'AL0041' and i.costo_unitario = 6200;
+
+-- 4) Piezas por paquete de lo que se compra en caja (en almacén salen por pieza).
+update articulos set piezas_por_paquete = 100 where codigo = 'AL0104' and piezas_por_paquete is null;
+update articulos set piezas_por_paquete = 100 where codigo = 'AL0118' and piezas_por_paquete is null;
+update articulos set piezas_por_paquete = 100 where codigo = 'AL0119' and piezas_por_paquete is null;
+update articulos set piezas_por_paquete = 100 where codigo = 'AL0121' and piezas_por_paquete is null;
 
 select sincronizar_alm('inicial', a.id) from almacenes a
 where exists (select 1 from inventario_inicial_alm i where i.almacen_id = a.id);

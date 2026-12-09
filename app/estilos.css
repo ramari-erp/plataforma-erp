@@ -327,3 +327,12 @@ td.notas-celda { white-space: normal; min-width: 200px; color: var(--texto-suave
 .fotos-pago .pdf, .fotos-pago .sin-foto { display: flex; align-items: center; justify-content: center; height: 150px; min-width: 110px; border: 1px dashed var(--borde);
   border-radius: 6px; color: var(--texto-suave); font-size: .85rem; padding: 0 10px; }
 .compra-por-llegar h3 small { display: block; font-weight: 400; color: var(--texto-suave); }
+
+/* Almacén → Artículos y precios */
+.tabla-precios .celda-articulo { min-width: 19rem; }
+.tabla-precios td { padding: 6px 8px; }
+.tabla-precios .celda-articulo > input { width: 100%; font-weight: 600; }
+.datos-articulo { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; align-items: center; }
+.datos-articulo input { width: 6rem; }
+.datos-articulo select { width: auto; max-width: 11rem; }
+.celda-chica { width: 5.5em; }

@@ -77,6 +77,10 @@ Todo en español: tablas, columnas, interfaz y mensajes.
   Precios y proveedores (datos/0008): `scripts/generar_precios_almacen.py` lee docs/compras/Reporte_de_Compras_2026.xlsx (CONTPAQi,
   compras por proveedor) → proveedores (giro por prefijo de código) y costo de artículos sin precio (promedio sin IVA; solo
   equivalentes claros en `PRECIOS`; solo llena `inventario_inicial_alm.costo_unitario` null y re-sincroniza).
+  Artículos y precios (0039, almacen_precios.js, pestaña 'articulos'): todo se cuenta POR PIEZA; `corregir_articulo_alm()` (nombre, código,
+  unidad, categoría, mínimo, `piezas_por_paquete`; revisado solo admin) y `corregir_costo_alm()` (costo del INICIAL; null = sin costo;
+  almacén null = todos; recalcula kárdex) con bitácora `correcciones_alm`/`v_correcciones_alm`. Compras por paquete:
+  `compra_renglones.piezas_por_unidad`; `recibir_compra()` mete cantidad × piezas a precio ÷ piezas.
   Medicamentos del alimento llegan directo a planta (no pasan por almacén); el empaque de huevo llega directo a los
   almacenes de aves de Durazno, Paraíso y Princesita (entradas en el almacén de la granja).
 - Granjas → granja → "Lo que entró" (0029, granjas.js): `entradas_granja(granja, desde, hasta)` (security definer; respeta

@@ -145,6 +145,11 @@ export const api = {
   async articulos() { return artsF; },
   async crearArticulo(d) { window.__articulo = d; return 99; },
   async actualizarArticulo(id, c) { window.__artCambio = { id, c }; },
+  async corregirArticulo(id, c, motivo) { (window.__correcciones ||= []).push({ id, c, motivo }); },
+  async corregirCostoAlm(articulo, costo, almacen, motivo) { (window.__costos ||= []).push({ articulo, costo, almacen, motivo }); return 1; },
+  async costosInicialesAlm() { return [{ articulo_id: 1, cantidad: 1000, costo_unitario: 295 }, { articulo_id: 3, cantidad: 171, costo_unitario: null }]; },
+  async correccionesAlm() { return [{ id: 1, creado_en: '2026-12-09T18:00:00Z', articulo_id: 3, articulo: 'CLAVOS', codigo: 'AL0222', almacen: 'ALMACÉN CENTRAL',
+    campo: 'costo', antes: null, despues: '69.01', motivo: 'factura FV-1', usuario: 'Alejandro' }]; },
   async existenciasAlm({ almacen } = {}) { return [
     { almacen_id: almacen || 1, articulo_id: 1, codigo: 'AL0376', articulo: 'ZYTRA 1LT', unidad: 'garrafa', categoria: 'medicamento', minimo: 50, existencia: 1065, costo_promedio: 295.45, valor: 314654.25, bajo_minimo: false, sin_costo: false, ultimo_conteo: f(-3) },
     { almacen_id: almacen || 1, articulo_id: 2, codigo: 'AL0380', articulo: 'BAYTRIL', unidad: 'frasco', categoria: 'medicamento', minimo: 20, existencia: 15, costo_promedio: 500, valor: 7500, bajo_minimo: true, sin_costo: false },

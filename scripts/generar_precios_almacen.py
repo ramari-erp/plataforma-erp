@@ -8,6 +8,7 @@ cantidad e importes del año. De ahí salen:
      (Σ neto − descuento ÷ Σ cantidad) del producto equivalente del reporte. Solo los equivalentes claros (ver PRECIOS);
      los genéricos (balero, chumacera, arrancador, candado…) o con unidades dudosas quedan fuera hasta confirmarlos.
 Repetible: proveedores por nombre normalizado; los precios solo llenan costos que siguen vacíos (null).
+Va DESPUÉS de la migración 0039 (usa articulos.piezas_por_paquete).
 """
 import re, collections
 from pathlib import Path
@@ -89,8 +90,15 @@ PRECIOS = {
     'AL0034': ('EXPECTRIM CONCENTRADO', 1, ''),
     'AL0032': ('ECO-FLOR 10% ORAL DE 20 LTS', 1, ''),
     'AL0031': ('NORFLORDES 200 LQ', 1, 'garrafa de 20 L'),
-    'AL0041': ('FOSFODES 100 LQ 20 LTS', 1, 'garrafa de 20 L'),
     'AL0161': ('DERMOCLEEN DESINFECTANTE', 1, ''),
+    'AL0043': ('GERMI-ZOO PLUS', 1, 'confirmado: misma presentación'),
+    # agujas: caja de 100, en almacén salen por pieza
+    'AL0104': ('AGUJA DESECHABLE C/100', 0.01, 'caja de 100 → precio por aguja'),
+    'AL0118': ('AGUJA DESECHABLE C/100', 0.01, 'caja de 100 → precio por aguja'),
+    'AL0119': ('AGUJA DESECHABLE C/100', 0.01, 'caja de 100 → precio por aguja'),
+    'AL0121': ('AGUJA DESECHABLE C/100', 0.01, 'caja de 100 → precio por aguja'),
+    # botas semiindustriales: son las "extra fuertes"
+    **{f'AL0{n}': ('BOTAS EXTRAS FUERTES', 1, '') for n in range(162, 169)},
     'AL0372': ('ROMA DET 10K', 1, 'bolsa de 10 kg'),
     'AL0159': ('GEL LUBRICANTE', 1, ''),
     # ferretería: solo donde el producto es el mismo
@@ -109,6 +117,12 @@ PRECIOS = {
     'AL0023': ('ESLABON FUSIBLE DE ALTA TENSION', 1, ''),
     'AL0009': ('SOQUET DE HULE', 1, ''),
 }
+
+# artículos que se compran en paquete: código -> piezas por paquete
+PAQUETES = {'AL0104': 100, 'AL0118': 100, 'AL0119': 100, 'AL0121': 100}
+
+# precios que se quitan (vuelven a "sin costo") si quedaron con este valor de una versión anterior de este archivo
+QUITAR = [('AL0041', 6200)]   # Fosfo Des 20 L: espera la siguiente factura
 
 # prefijo del código CONTPAQi -> giro del proveedor
 GIROS = {
@@ -155,7 +169,7 @@ def main():
         ls = [f for f in por_prod[prod] if f['cant'] > 0 and f['nd'] > 0]
         if not ls:
             raise SystemExit(f'sin compras para {prod}')
-        precio = round(sum(f['nd'] for f in ls) / sum(f['cant'] for f in ls) * factor, 2)
+        precio = round(sum(f['nd'] for f in ls) / sum(f['cant'] for f in ls) * factor, 4 if factor < 1 else 2)
         precios.append((clave, prod, precio))
 
     giros = collections.defaultdict(collections.Counter)
@@ -182,6 +196,14 @@ def main():
             ')',
             'update inventario_inicial_alm i set costo_unitario = arts.precio',
             'from arts where i.articulo_id = arts.id and i.costo_unitario is null;', '',
+            '-- 3) Precios que se quitan (se ponen cuando llegue la siguiente factura).']
+    for c, v in QUITAR:
+        out += [f'update inventario_inicial_alm i set costo_unitario = null from articulos a',
+                f'where a.id = i.articulo_id and a.codigo = {q(c)} and i.costo_unitario = {v};']
+    out += ['', '-- 4) Piezas por paquete de lo que se compra en caja (en almacén salen por pieza).']
+    for c, n in PAQUETES.items():
+        out.append(f'update articulos set piezas_por_paquete = {n} where codigo = {q(c)} and piezas_por_paquete is null;')
+    out += ['',
             "select sincronizar_alm('inicial', a.id) from almacenes a",
             'where exists (select 1 from inventario_inicial_alm i where i.almacen_id = a.id);', '']
     DESTINO.write_text('\n'.join(out), encoding='utf-8')

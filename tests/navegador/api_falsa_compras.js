@@ -63,7 +63,7 @@ export const api = {
   async revisarEgreso(id, revisado, duda, comentario) { (w().__revision ||= []).push({ id, revisado, duda, comentario }); },
   async comprasPorLlegar() {
     return [{ compra_id: 7, fecha: dia(-4), proveedor: 'VETERINARIA DEL NORTE', almacen_id: 1, almacen: 'ALMACÉN CENTRAL', facturas: '1001', renglon_id: 1, articulo_id: 2, articulo: 'BAYTRIL', unidad: 'frasco', cantidad: 10, recibida: 5, pendiente: 5, dias: 4 },
-      { compra_id: 7, fecha: dia(-4), proveedor: 'VETERINARIA DEL NORTE', almacen_id: 1, almacen: 'ALMACÉN CENTRAL', facturas: '1001', renglon_id: 2, articulo_id: 3, articulo: 'CLAVOS', unidad: 'pieza', cantidad: 100, recibida: 0, pendiente: 100, dias: 4 }];
+      { compra_id: 7, fecha: dia(-4), proveedor: 'VETERINARIA DEL NORTE', almacen_id: 1, almacen: 'ALMACÉN CENTRAL', facturas: '1001', renglon_id: 2, articulo_id: 3, articulo: 'CLAVOS', unidad: 'pieza', cantidad: 2, recibida: 0, pendiente: 2, dias: 4, piezas_por_unidad: 100 }];
   },
   async recibirCompra(compra, fecha, renglones, notas) { w().__recibir = { compra, fecha, renglones, notas }; return 5; },
   async facturarVentas(numero, empresa, fecha, ventas) { w().__facturar = { numero, empresa, fecha, ventas }; return ventas.length; },

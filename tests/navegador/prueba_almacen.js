@@ -99,9 +99,15 @@ async function abrir(b, vp, perfil, errores) {
 
     await pg.goto('http://local/#/almacen/cargos'); await pg.waitForSelector('#lista-cargos table');
     console.log(nombre, 'cargos:', await txt(pg, '#lista-cargos tbody'));
-    await pg.goto('http://local/#/almacen/articulos'); await pg.waitForSelector('#lista-articulos table');
-    await pg.click('#lista-articulos tr[data-id="4"] [data-aceptar]'); await pg.waitForTimeout(150);
-    console.log(nombre, 'aceptar artículo:', JSON.stringify(await pg.evaluate(() => window.__artCambio)));
+    await pg.goto('http://local/#/almacen/articulos'); await pg.waitForSelector('#lista-precios table');
+    await pg.click('#lista-precios tr[data-id="4"] [data-aceptar]'); await pg.waitForTimeout(150);
+    await pg.fill('[name=motivo]', 'caja de 100');
+    await pg.fill('#lista-precios tr[data-id="3"] [name=piezas_por_paquete]', '100'); await pg.fill('#lista-precios tr[data-id="3"] [name=costo]', '0.69');
+    await pg.fill('#lista-precios tr[data-id="3"] [name=nombre]', 'clavos  2 pulgadas');
+    await pg.screenshot({ path: `${OUT}/${nombre}-almacen-precios.png`, fullPage: true });
+    await pg.click('#lista-precios tr[data-id="3"] [data-guardar]'); await pg.waitForTimeout(200);
+    console.log(nombre, 'correcciones:', JSON.stringify(await pg.evaluate(() => [window.__correcciones, window.__costos])));
+    console.log(nombre, 'bitácora:', await txt(pg, '#bitacora-precios tbody'));
     const ancho = await pg.evaluate(() => document.documentElement.scrollWidth);
     console.log(nombre, 'scroll horizontal:', ancho > vp.width ? `SÍ (${ancho})` : 'no', 'errores:', errores);
     await pg.close();
