@@ -107,8 +107,10 @@ export const api = {
     return ok(await sb.from('cuentas_bancarias').select('id,nombre,tipo,banco,numero,empresa_factura_id,moneda,activa').order('nombre'));
   },
   async crearCuentaBancaria(d) {
-    return ok(await sb.from('cuentas_bancarias').insert(d).select('id,nombre,tipo,banco,numero,empresa_factura_id,moneda,activa').single());
+    const id = ok(await sb.rpc('guardar_cuenta_bancaria', { p: d, p_id: null }));
+    return ok(await sb.from('cuentas_bancarias').select('id,nombre,tipo,banco,numero,empresa_factura_id,moneda,activa').eq('id', id).single());
   },
+  async guardarCuentaBancaria(d, id) { return ok(await sb.rpc('guardar_cuenta_bancaria', { p: d, p_id: id ?? null })); },
   async depositos({ desde, hasta, cuenta } = {}) {
     let q = sb.from('v_depositos').select('*').order('fecha', { ascending: false }).limit(1000);
     if (desde) q = q.gte('fecha', desde);

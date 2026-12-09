@@ -92,6 +92,14 @@ const txt2 = async (pg, s) => (await pg.textContent(s)).replace(/\s+/g, ' ').tri
     await pg.fill('#tabla-config-cuentas tr[data-cuenta="1"] [name=saldo]', '25000'); await pg.fill('#tabla-config-cuentas tr[data-cuenta="1"] [name=fecha]', '2026-12-01');
     await pg.click('#tabla-config-cuentas tr[data-cuenta="1"] [data-guardar-cuenta]'); await pg.waitForFunction(() => window.__cuenta);
     console.log(nombre, 'cuenta configurada:', JSON.stringify(await pg.evaluate(() => window.__cuenta)));
+    await pg.waitForSelector('#form-cuenta-nueva');
+    await pg.fill('#form-cuenta-nueva [name=banco]', 'Banorte'); await pg.fill('#form-cuenta-nueva [name=numero]', '072 320 0123 4567 8901');
+    await pg.selectOption('#form-cuenta-nueva [name=moneda]', 'USD');
+    await pg.click('#form-cuenta-nueva button[type=submit]'); await pg.waitForTimeout(150);
+    console.log(nombre, 'sin razón social:', await pg.evaluate(() => (window.__cuentasGuardadas || []).filter((x) => !x.id).length));
+    await pg.selectOption('#form-cuenta-nueva [name=empresa_factura_id]', { index: 1 });
+    await pg.click('#form-cuenta-nueva button[type=submit]'); await pg.waitForTimeout(200);
+    console.log(nombre, 'cuentas guardadas:', JSON.stringify(await pg.evaluate(() => window.__cuentasGuardadas)));
     await scroll('cuentas');
     await pg.screenshot({ path: `${OUT}/${nombre}-cuentas.png`, fullPage: true });
 

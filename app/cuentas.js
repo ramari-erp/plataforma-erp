@@ -14,7 +14,7 @@ export function selectorCuenta(cont, cuentas, empresas, { etiqueta = 'Se deposit
       <div class="rejilla">
         <label class="ancho2">Nombre de la cuenta<input name="nb_nombre" maxlength="60" placeholder="Ej. BBVA PECUARIA 1234"></label>
         <label>Banco<input name="nb_banco" maxlength="40"></label>
-        <label>Terminación o CLABE<input name="nb_numero" maxlength="20"></label>
+        <label>Número de cuenta o CLABE<input name="nb_numero" maxlength="30"></label>
         <label>Razón social<select name="nb_empresa"><option value="">—</option>${empresas.map((e) => `<option value="${e.id}">${esc(e.nombre)}</option>`).join('')}</select></label>
         <label>Moneda<select name="nb_moneda"><option value="MXN">Pesos</option><option value="USD">Dólares</option></select></label>
         <div class="en-linea"><button type="button" class="boton boton-chico boton-primario" data-nb-guardar>Agregar cuenta</button>

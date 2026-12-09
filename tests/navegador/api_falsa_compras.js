@@ -54,6 +54,7 @@ export const api = {
   async movimientosCuenta() { return [{ fecha: dia(-2), tipo: 'egreso', origen_id: 1, concepto: 'VETERINARIA DEL NORTE · Compra #7', entrada: 0, salida: 2000 }, { fecha: dia(-1), tipo: 'cobro', origen_id: 4, concepto: 'Pago de cliente · SUREXPORT', entrada: 9000, salida: 0 }]; },
   async guardarTraspaso(t) { w().__traspaso = t; return 1; },
   async configurarCuenta(cuenta, saldo, fecha, empresa) { w().__cuenta = { cuenta, saldo, fecha, empresa }; },
+  async guardarCuentaBancaria(d, id) { (w().__cuentasGuardadas ||= []).push({ d, id: id ?? null }); return id || 10; },
   async guardarRfcEmpresa(e, rfc) { w().__rfc = { e, rfc }; },
   async saldosFamilia() { return ['LUPITA', 'HUMBERTO'].map((n, i) => ({ familiar_id: i + 1, familiar: n, directo: i ? 5000 : 0, parte_general: 1000, total: i ? 6000 : 1000, movimientos: i })); },
   async generalesPorProrratear() { return [{ fecha: dia(-1), origen: 'egreso', origen_id: 2, granja: null, concepto: 'Luz · CFE', rubro: 'luz', importe: 35000, detalle: '' },

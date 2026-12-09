@@ -56,7 +56,7 @@ export function formularioCompra(zona, ctx, { compra = null, detalle = null, alG
     ${compra ? '' : `<fieldset class="margen-arriba"><legend>¿Ya se pagó?</legend>
       <div class="selector-modo">${radios('pago', [['credito', 'A crédito (se paga después)'], ['contado', 'Ya se pagó completa'], ['parcial', 'Se pagó una parte']], 'credito')}</div>
       <div class="rejilla d-pago">
-        <label>De qué cuenta salió<select name="cuenta_id">${opciones(ctx.cuentas.map((k) => [k.id, `${k.nombre}${k.moneda === 'USD' ? ' (USD)' : ''}`]), '', 'Elige…')}</select></label>
+        <label>De qué cuenta salió<select name="cuenta_id">${opciones(ctx.cuentas.map((k) => [k.id, `${k.nombre}${k.moneda === 'USD' ? ' (USD)' : ''}`]), '', 'Elige…')}</select><small class="ayuda">¿No está? <a href="#/compras/cuentas">Agrégala en Cuentas</a></small></label>
         <label>Forma<select name="forma">${opciones(FORMAS, 'transferencia')}</select></label>
         <label>Monto pagado<input type="number" name="monto_pago" step="0.01" min="0"></label>
         <label>Referencia<input name="referencia" placeholder="Folio de transferencia, cheque…"></label>

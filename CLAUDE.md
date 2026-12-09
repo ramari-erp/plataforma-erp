@@ -134,6 +134,8 @@ Todo en español: tablas, columnas, interfaz y mensajes.
   permiso EXPLÍCITO 'revision_pagos' (`soy_revisor_pagos()`, ni el admin lo tiene por omisión), `revisar_egreso()`, comprobantes en
   bucket 'comprobantes'; un pago revisado solo lo cambia el admin. Compras/egresos con granja entran a `entradas_granja` y
   `costo_crianza` (pollita = compras con `lote_id`, si no `parvadas.costo_compra`). Categorías provisionales hasta el catálogo de cuentas.
+  Cuentas (0040): `guardar_cuenta_bancaria(p, id)` (compras, ventas/cobranza o admin): tipo banco|caja, banco, número/CLABE, razón social
+  (obligatoria en banco), moneda (no cambia con movimientos); nombre se arma solo; activar/desactivar solo admin. Compras → Cuentas.
   Berries (0038): `facturar_ventas(numero, empresa, fecha, ventas[])` = una factura para varias ventas (cada venta guarda su parte);
   Cobranza → estado de cuenta "Una factura para varias ventas" y en el pago "Pagar la factura completa".
 - Almacenes de planta (`grupos_almacen`): Sorgo (zona roja 4,800 t + 10 t tolvas) y Maíz (zona amarilla 1,350 t + 10 t) separados (0023).

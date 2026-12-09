@@ -59,7 +59,8 @@ function formularioPago(zona, ctx, previo, alGuardar) {
     <div class="rejilla">
       <label>Fecha<input type="date" name="fecha" value="${e.fecha || hoy()}" max="${hoy()}" required></label>
       <label class="ancho2">De qué cuenta salió<select name="cuenta_id" required>${opciones(ctx.cuentas.map((c) => [c.id, `${c.nombre}${c.moneda === 'USD' ? ' (USD)' : ''}${ctx.empresas.find((x) => x.id === c.empresa_factura_id) ? ` · ${ctx.empresas.find((x) => x.id === c.empresa_factura_id).nombre}` : ''}`]),
-        e.cuenta_id || ctx.cuentas.find((c) => c.moneda === (prep.moneda || 'MXN') && c.tipo === 'banco')?.id, 'Elige…')}</select></label>
+        e.cuenta_id || ctx.cuentas.find((c) => c.moneda === (prep.moneda || 'MXN') && c.tipo === 'banco')?.id, 'Elige…')}</select>
+        <small class="ayuda">¿No está? <a href="#/compras/cuentas">Agrégala en Cuentas</a></small></label>
       <label>Monto<input type="number" name="monto" step="0.01" min="0.01" value="${e.monto ?? ''}" required></label>
       <label>Forma<select name="forma">${opciones(FORMAS, e.forma || 'transferencia')}</select></label>
       <label>Referencia<input name="referencia" value="${esc(e.referencia || '')}" placeholder="Folio, cheque…"></label>
