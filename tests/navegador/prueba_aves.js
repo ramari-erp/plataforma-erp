@@ -46,8 +46,11 @@ const FALSAS = { '/app/api.js': 'api_falsa_aves.js', '/app/api_falsa_granjas.js'
     await pg.click('.unidad-dia[data-i="0"] [name=mortalidad]'); await pg.keyboard.type('5');
     await pg.fill('.unidad-dia[data-i="0"] [data-huevo="huevo_linea"][data-parte="cajas"]', ''); await pg.click('.unidad-dia[data-i="0"] [data-huevo="huevo_linea"][data-parte="cajas"]'); await pg.keyboard.type('25');
     await pg.fill('.unidad-dia[data-i="0"] [data-huevo="huevo_linea"][data-parte="resto"]', ''); await pg.click('.unidad-dia[data-i="0"] [data-huevo="huevo_linea"][data-parte="resto"]'); await pg.keyboard.type('17');
-    await pg.fill('.unidad-dia[data-i="0"] [data-huevo="huevo_roto"][data-parte="cajas"]', ''); await pg.fill('.unidad-dia[data-i="0"] [data-huevo="huevo_roto"][data-parte="resto"]', '');
-    await pg.click('.unidad-dia[data-i="0"] [data-huevo="huevo_roto"][data-parte="resto"]'); await pg.keyboard.type('120');
+    await pg.fill('.unidad-dia[data-i="0"] [data-huevo="huevo_linea"][data-parte="conos"]', '3');
+    for (const pt of ['cajas', 'conos', 'resto']) await pg.fill(`.unidad-dia[data-i="0"] [data-huevo="huevo_roto"][data-parte="${pt}"]`, '');
+    await pg.fill('.unidad-dia[data-i="0"] [data-huevo="huevo_roto"][data-parte="conos"]', '4');
+    for (const [pt, v] of [['cajas', '1'], ['conos', '3'], ['resto', '5']]) await pg.fill(`.unidad-dia[data-i="0"] [data-huevo="huevo_jumbo"][data-parte="${pt}"]`, v);
+    console.log(nombre, 'etiqueta jumbo:', (await pg.textContent('.unidad-dia[data-i="0"] label:has([data-huevo="huevo_jumbo"])')).replace(/\s+/g, ' ').trim());
     await pg.click('.unidad-dia[data-i="0"] [name=peso_huevo_g]'); await pg.keyboard.type('61.5');
     console.log(nombre, 'resumen caseta 1:', (await pg.textContent('.unidad-dia[data-i="0"] .resumen-unidad')).replace(/\s+/g, ' ').trim());
     console.log(nombre, 'tolvas Paraíso:', await pg.$$eval('#tolvas-dia label', (l) => l.map((x) => x.innerText.replace(/\s+/g, ' ').trim()).join(' | ')));
@@ -56,6 +59,7 @@ const FALSAS = { '/app/api.js': 'api_falsa_aves.js', '/app/api_falsa_granjas.js'
     console.log(nombre, 'bodega cargada línea:', await pg.inputValue('[data-bodega="huevo_linea"][data-parte="cajas"]'), 'cajas', await pg.inputValue('[data-bodega="huevo_linea"][data-parte="conos"]'), 'conos');
     await pg.click('[data-bodega="huevo_roto"][data-parte="cajas"]'); await pg.keyboard.type('3');
     await pg.click('[data-bodega="huevo_roto"][data-parte="conos"]'); await pg.keyboard.type('4');
+    await pg.fill('[data-bodega="huevo_jumbo"][data-parte="conos"]', '2'); await pg.fill('[data-bodega="huevo_jumbo"][data-parte="resto"]', '7');
     await pg.click('#form-dia button[type=submit]'); await pg.waitForSelector('#btn-confirmar-dia');
     console.log(nombre, 'pide revisar:', (await pg.textContent('#confirmar-dia')).replace(/\s+/g, ' ').trim().slice(0, 140));
     await pg.click('#btn-confirmar-dia'); await pg.waitForFunction(() => window.__dia);

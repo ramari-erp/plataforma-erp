@@ -122,7 +122,8 @@ Todo en español: tablas, columnas, interfaz y mensajes.
   Edición de parvadas (0035): `editar_parvada(lote, p)` solo administrador (todos los datos; no toca inventario); la tarjeta
   marca "Faltan datos" (línea, nacimiento, pollitas y costo en crianza, valor por ave en postura). La crianza no entra a las
   curvas de postura: sus costos se acumulan y se deprecian al pasar a postura.
-  Registro diario (aves_registro.js): huevo de cada calidad = cajas × 360 + resto (dos campos); tolvas (0036): % de cada tolva
+  Registro diario (aves_registro.js): huevo de cada calidad = cajas + conos + resto como en papel (`empaque(k)` en aves.js: caja 360 / cono 30;
+  jumbo caja 240 / cono 20; también la bodega al cierre); tolvas (0036): % de cada tolva
   (`lecturas_tolvas.tolva_id`, kg = % × `tolvas.capacidad_kg` en `guardar_lecturas_tolvas`; vacío borra; al capturar por tolva se
   quitan las del día sin tolva).
   Datos del chat de WhatsApp: `scripts/leer_chat_aves.py` + `scripts/generar_aves_chat.py` → datos/0006 (el chat no se sube al repo).
@@ -159,6 +160,10 @@ Todo en español: tablas, columnas, interfaz y mensajes.
   total − pagado − descuentos; no cambia el costo). v_compras: descuento_pct, descuento, descuento_pago.
   Berries (0038): `facturar_ventas(numero, empresa, fecha, ventas[])` = una factura para varias ventas (cada venta guarda su parte);
   Cobranza → estado de cuenta "Una factura para varias ventas" y en el pago "Pagar la factura completa".
+- Respaldos (0046, respaldos.js + xlsx.js; menú solo admin y director): `respaldo_mes(desde, hasta)` = JSON con una lista por hoja (ventas,
+  cobranza, compras, pagos, bancos, aves, almacén, planta, catálogos; json para conservar el orden de columnas); app/xlsx.js escribe el .xlsx
+  sin librerías (ZIP sin compresión). `registrar_respaldo(mes)` / `respaldo_pendiente()` = aviso en Inicio si falta el mes pasado.
+  Al agregar un módulo con datos, agregar su hoja en respaldo_mes.
 - Almacenes de planta (`grupos_almacen`): Sorgo (zona roja 4,800 t + 10 t tolvas) y Maíz (zona amarilla 1,350 t + 10 t) separados (0023).
 - Materias primas nuevas: `crear_materia_prima()` (capturista de planta) las deja `revisada = false`; el
   administrador las revisa en Planta → Materias primas. Duplicados por `nombre_normalizado()` (sin acentos).

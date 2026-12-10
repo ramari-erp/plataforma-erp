@@ -12,6 +12,9 @@ export const n0 = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 0 });
 export const n1 = new Intl.NumberFormat('es-MX', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 export const n2 = new Intl.NumberFormat('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const PIEZAS_CAJA = 360;
+// Cómo se empaca cada calidad (como lo anotan los caseteros): caja y cono. Jumbo: cono de 20 y caja de 240 (12 conos).
+export const empaque = (k) => (k === 'huevo_jumbo' ? { caja: 240, cono: 20 } : { caja: 360, cono: 30 });
+export const partirPiezas = (k, pz) => { const e = empaque(k); return { cajas: Math.floor(pz / e.caja), conos: Math.floor((pz % e.caja) / e.cono), resto: (pz % e.caja) % e.cono }; };
 export const CALIDADES = [['huevo_linea', 'Línea'], ['huevo_sucio', 'Sucio'], ['huevo_semisucio', 'Semisucio'], ['huevo_jumbo', 'Jumbo'],
   ['huevo_roto', 'Roto'], ['huevo_blando', 'Blando']];
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];

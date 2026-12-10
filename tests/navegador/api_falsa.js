@@ -172,6 +172,12 @@ export const api = {
   async guardarSalidaAlm(s, r, id) { window.__salida = { s, r, id }; return 3; },
   async eliminarDocumentoAlm(t, id) { window.__eliminado = { t, id }; },
   async actualizarInventarioAlm(a, fe, r) { window.__actualizarInv = { a, fe, r }; return r.length; },
+  async respaldoMes(desde, hasta) { window.__respaldo = { desde, hasta };
+    return { Ventas: [{ id: 10, fecha: '2026-11-03', cliente: 'SUREXPORT', total: 152340.5, moneda: 'USD', facturas: ['SX-1', 'SX-2'] }], Compras: [],
+      'Aves diario': [{ fecha: '2026-11-03', granja: 'Paraíso', huevo_linea: 25000, huevo_jumbo: 305 }], 'Almacén movimientos': [{ fecha: '2026-11-04', articulo: 'ZYTRA 1LT', cantidad: -5 }] }; },
+  async registrarRespaldo(mes) { window.__registrado = mes; window.__pendiente = null; },
+  async respaldoPendiente() { return window.__pendiente === undefined ? '2026-11-01' : window.__pendiente; },
+  async respaldosDescargados() { return window.__registrado ? [{ mes: window.__registrado, descargado_en: '2026-12-10T17:00:00Z', usuario: 'Rafael' }] : []; },
   async almacenInicial(id) { const b = (window.__bloqueado || {})[id]; const c = (window.__fisicasGuardadas || {})[id];
     return { id, inicial_fecha: c ? '2026-12-01' : null, inicial_bloqueado: !!b, inicial_bloqueado_en: b ? '2026-12-10T16:00:00Z' : null, bloqueado_por: b ? 'Rafael' : null,
       articulos_contados: c ? c.length : 0, valor: c ? 252000 : 0 }; },

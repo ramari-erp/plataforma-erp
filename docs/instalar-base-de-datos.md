@@ -102,9 +102,10 @@
 58. Repite con `supabase/migrations/0044_existencias_fisicas_alm.sql` (Almacén → Existencias físicas: inventario inicial de cada almacén,
     bloqueo del administrador y cargo a la granja del inventario de sus almacenes).
 59. Repite con `supabase/migrations/0045_descuentos_compras.sql` (descuentos en la factura y por pronto pago).
-60. Revisa en **Table Editor** que existan las tablas `granjas`, `materias_primas`, `formulas`.
+60. Repite con `supabase/migrations/0046_respaldo_mensual.sql` (Respaldos: Excel con todo lo capturado en el mes).
+61. Revisa en **Table Editor** que existan las tablas `granjas`, `materias_primas`, `formulas`.
 
-Siempre en ese orden: 0001 → 0002 → seed → 0003 → 0004 → 0005 → 0006 → 0007 → 0008 → 0009 → 0010 → 0011 → 0012 → datos/0001 → 0013 → 0014 → datos/0002 → 0015 → 0016 → 0017 → 0018 → 0019 → 0020 → 0021 → 0022 → 0023 → 0024 → 0025 → 0026 → 0027 → 0028 → datos/0003 → 0029 → 0030 → 0031 → 0032 → datos/0004 → 0033 → datos/0005 → 0034 → datos/0006 → datos/0007 → 0035 → 0036 → 0037 → 0038 → 0039 → 0040 → datos/0008 → 0041 → datos/0009 → 0042 → datos/0010 → 0043 → datos/0011 → 0044 → 0045.
+Siempre en ese orden: 0001 → 0002 → seed → 0003 → 0004 → 0005 → 0006 → 0007 → 0008 → 0009 → 0010 → 0011 → 0012 → datos/0001 → 0013 → 0014 → datos/0002 → 0015 → 0016 → 0017 → 0018 → 0019 → 0020 → 0021 → 0022 → 0023 → 0024 → 0025 → 0026 → 0027 → 0028 → datos/0003 → 0029 → 0030 → 0031 → 0032 → datos/0004 → 0033 → datos/0005 → 0034 → datos/0006 → datos/0007 → 0035 → 0036 → 0037 → 0038 → 0039 → 0040 → datos/0008 → 0041 → datos/0009 → 0042 → datos/0010 → 0043 → datos/0011 → 0044 → 0045 → 0046.
 Si un archivo marca "already exists", ese archivo ya se había ejecutado: pasa al siguiente. Si una ejecución marca error, no sigas con la siguiente: copia el mensaje y compártelo.
 
 ## Qué queda cargado

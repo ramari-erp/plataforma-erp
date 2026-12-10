@@ -1,7 +1,7 @@
 // Aves → Registro diario: por caseta (o granja completa), mortalidad y huevo por calidad; tabla del mes como el Excel.
 import { api } from './api.js';
 import { esc, hoy, aviso, cargando, errorEn } from './ui.js';
-import { n0, n1, n2, CALIDADES, PIEZAS_CAJA, diaCorto, masDias, opcionesGranjas } from './aves.js';
+import { n0, n1, n2, CALIDADES, PIEZAS_CAJA, empaque, partirPiezas, diaCorto, masDias, opcionesGranjas } from './aves.js';
 
 const valor = (inp) => (inp.value === '' ? null : Number(inp.value));
 
@@ -71,7 +71,7 @@ function pintarDia(cap, ctx, g, fecha, inv, previos, recargar, { bodega = [], le
       <button type="button" class="boton boton-chico" id="btn-repartir">Repartir aves en casetas</button><div id="zona-reparto"></div></div>` : ''}
     <form id="form-dia" class="formulario">
       <p class="nota">${yaHay ? `Ya hay registro del ${diaCorto(fecha)}: al guardar se corrige.` : `Registro del ${diaCorto(fecha)}.`}
-        ${huevo ? 'Huevo de cada calidad en cajas (360 piezas) y el resto en número de huevos.' : 'Granja de crianza: mortalidad y peso del ave.'}</p>
+        ${huevo ? 'Huevo de cada calidad como lo anotan en papel: cajas, conos y el resto en huevos sueltos (caja de 360 y cono de 30; jumbo: caja de 240 y cono de 20).' : 'Granja de crianza: mortalidad y peso del ave.'}</p>
       <div class="unidades-dia">${unidades.map((u, i) => {
         const r = delDia.find((x) => (x.caseta_id ?? null) === u.caseta_id) || {};
         const p7 = prom7(u);
@@ -79,9 +79,11 @@ function pintarDia(cap, ctx, g, fecha, inv, previos, recargar, { bodega = [], le
           <legend><b>${esc(u.nombre)}</b> <small>${n0.format(u.aves)} aves${p7 != null ? ` · postura 7 días ${n1.format(p7)} %` : ''}</small></legend>
           <div class="campos-dia">
             <label>Mortalidad<input type="number" name="mortalidad" min="0" step="1" inputmode="numeric" value="${r.mortalidad ?? ''}"></label>
-            ${huevo ? `${CALIDADES.map(([k, n]) => `<label>${n}<span class="cajas-conos">
-              <input type="number" data-huevo="${k}" data-parte="cajas" min="0" step="1" inputmode="numeric" placeholder="cajas" aria-label="${n}: cajas" value="${r[k] == null ? '' : Math.floor(r[k] / PIEZAS_CAJA)}">
-              <input type="number" data-huevo="${k}" data-parte="resto" min="0" step="1" inputmode="numeric" placeholder="resto" aria-label="${n}: resto (huevos)" value="${r[k] == null ? '' : r[k] % PIEZAS_CAJA}"></span></label>`).join('')}
+            ${huevo ? `${CALIDADES.map(([k, n]) => { const pt = r[k] == null ? null : partirPiezas(k, r[k]), e = empaque(k);
+              return `<label>${n} <small>caja ${e.caja} · cono ${e.cono}</small><span class="cajas-conos tres">
+              <input type="number" data-huevo="${k}" data-parte="cajas" min="0" step="1" inputmode="numeric" placeholder="cajas" aria-label="${n}: cajas" value="${pt ? pt.cajas : ''}">
+              <input type="number" data-huevo="${k}" data-parte="conos" min="0" step="1" inputmode="numeric" placeholder="conos" aria-label="${n}: conos" value="${pt ? pt.conos : ''}">
+              <input type="number" data-huevo="${k}" data-parte="resto" min="0" step="1" inputmode="numeric" placeholder="resto" aria-label="${n}: resto (huevos)" value="${pt ? pt.resto : ''}"></span></label>`; }).join('')}
             <label>Peso huevo (g)<input type="number" name="peso_huevo_g" min="30" max="90" step="0.01" inputmode="decimal" value="${r.peso_huevo_g ?? ''}"></label>`
               : `<label>Peso del ave (g)<input type="number" name="peso_ave_g" min="1" max="4000" step="1" inputmode="numeric" value="${r.peso_ave_g ?? ''}"></label>`}
             <label class="campo-notas">Notas<input name="notas" value="${esc(r.notas || '')}" placeholder="Opcional"></label>
@@ -89,10 +91,12 @@ function pintarDia(cap, ctx, g, fecha, inv, previos, recargar, { bodega = [], le
           ${huevo ? '<p class="resumen-unidad nota"></p>' : ''}
         </fieldset>`;
       }).join('')}</div>
-      ${huevo ? `<fieldset class="tarjeta" id="bodega-dia"><legend><b>Bodega al cierre</b> <small>conteo físico (cajas y conos de 30)</small></legend>
+      ${huevo ? `<fieldset class="tarjeta" id="bodega-dia"><legend><b>Bodega al cierre</b> <small>conteo físico (cajas, conos y resto; jumbo: caja 240 y cono 20)</small></legend>
         <div class="campos-bodega">${CALIDADES.map(([k, n]) => { const pz = bodega.find((x) => x.calidad === k)?.piezas;
-          return `<label>${n}<span class="cajas-conos"><input type="number" min="0" step="1" inputmode="numeric" data-bodega="${k}" data-parte="cajas" placeholder="cajas" aria-label="${n}: cajas" value="${pz == null ? '' : Math.floor(pz / PIEZAS_CAJA)}">
-            <input type="number" min="0" step="1" inputmode="numeric" data-bodega="${k}" data-parte="conos" placeholder="conos" aria-label="${n}: conos" value="${pz == null ? '' : Math.round((pz % PIEZAS_CAJA) / 30)}"></span></label>`; }).join('')}</div>
+          const pt = pz == null ? null : partirPiezas(k, pz);
+          return `<label>${n}<span class="cajas-conos tres"><input type="number" min="0" step="1" inputmode="numeric" data-bodega="${k}" data-parte="cajas" placeholder="cajas" aria-label="${n}: cajas" value="${pt ? pt.cajas : ''}">
+            <input type="number" min="0" step="1" inputmode="numeric" data-bodega="${k}" data-parte="conos" placeholder="conos" aria-label="${n}: conos" value="${pt ? pt.conos : ''}">
+            <input type="number" min="0" step="1" inputmode="numeric" data-bodega="${k}" data-parte="resto" placeholder="resto" aria-label="${n}: resto" value="${pt ? pt.resto : ''}"></span></label>`; }).join('')}</div>
         <p class="nota">Opcional. Con esto se compara lo que hay en bodega contra lo producido y vendido (pestaña Bodega de huevo).</p></fieldset>` : ''}
       ${tolvas.length ? `<fieldset class="tarjeta" id="tolvas-dia"><legend><b>Tolvas</b> <small>% de capacidad de cada tolva al revisar</small></legend>
         <div class="campos-bodega">${tolvas.map((t) => { const l = lecturas.find((x) => x.tolva_id === t.id);
@@ -110,9 +114,9 @@ function pintarDia(cap, ctx, g, fecha, inv, previos, recargar, { bodega = [], le
   const leer = () => [...form.querySelectorAll('.unidad-dia')].map((fs) => {
     const u = unidades[Number(fs.dataset.i)], r = { caseta_id: u.caseta_id };
     fs.querySelectorAll('input[name]').forEach((i) => { r[i.name] = i.name === 'notas' ? i.value.trim() : valor(i); });
-    CALIDADES.forEach(([k]) => {   // cajas × 360 + resto
-      const v = (p) => Number(fs.querySelector(`[data-huevo="${k}"][data-parte="${p}"]`)?.value || 0);
-      if (huevo) r[k] = v('cajas') * PIEZAS_CAJA + v('resto');
+    CALIDADES.forEach(([k]) => {   // cajas × caja + conos × cono + resto
+      const v = (p) => Number(fs.querySelector(`[data-huevo="${k}"][data-parte="${p}"]`)?.value || 0), e = empaque(k);
+      if (huevo) r[k] = v('cajas') * e.caja + v('conos') * e.cono + v('resto');
     });
     r.mortalidad = r.mortalidad || 0;
     r.huevos = CALIDADES.reduce((s, [k]) => s + (r[k] || 0), 0);
@@ -144,8 +148,9 @@ function pintarDia(cap, ctx, g, fecha, inv, previos, recargar, { bodega = [], le
       if (r.postura != null && r.p7 != null && r.huevos > 0 && r.postura <= r.p7 - 10) out.push(`${n}: postura ${n1.format(r.postura)} %, ${n1.format(r.p7 - r.postura)} puntos abajo de su promedio de 7 días.`);
       if (r.u.aves > 0 && r.mortalidad > r.u.aves * 0.005) out.push(`${n}: mortalidad de ${n0.format(r.mortalidad)} aves (${n2.format((100 * r.mortalidad) / r.u.aves)} %).`);
       if (r.mortalidad > r.u.aves) out.push(`${n}: la mortalidad es mayor que las aves que hay.`);
-      if (huevo) CALIDADES.forEach(([k, c]) => { const rs = Number(form.querySelector(`.unidad-dia[data-i="${r.u.i}"] [data-huevo="${k}"][data-parte="resto"]`)?.value || 0);
-        if (rs >= PIEZAS_CAJA) out.push(`${n}: el resto de ${c} es de ${n0.format(rs)} huevos (más de una caja).`); });
+      if (huevo) CALIDADES.forEach(([k, c]) => { const e = empaque(k), q = (p) => Number(form.querySelector(`.unidad-dia[data-i="${r.u.i}"] [data-huevo="${k}"][data-parte="${p}"]`)?.value || 0);
+        if (q('resto') >= e.cono) out.push(`${n}: el resto de ${c} es de ${n0.format(q('resto'))} huevos (más de un cono de ${e.cono}).`);
+        if (q('conos') >= e.caja / e.cono) out.push(`${n}: ${n0.format(q('conos'))} conos de ${c} (una caja trae ${e.caja / e.cono}).`); });
     });
     return out;
   };
@@ -167,7 +172,9 @@ function pintarDia(cap, ctx, g, fecha, inv, previos, recargar, { bodega = [], le
       await api.guardarAvesDia(g.id, fecha, renglones.map(({ u, p7, postura, huevos, ...r }) => r));
       const bod = CALIDADES.map(([k]) => {
         const v = (p) => form.querySelector(`[data-bodega="${k}"][data-parte="${p}"]`)?.value ?? '';
-        return v('cajas') === '' && v('conos') === '' ? null : { calidad: k, piezas: Number(v('cajas') || 0) * PIEZAS_CAJA + Number(v('conos') || 0) * 30 };
+        const e = empaque(k);
+        return v('cajas') === '' && v('conos') === '' && v('resto') === '' ? null
+          : { calidad: k, piezas: Number(v('cajas') || 0) * e.caja + Number(v('conos') || 0) * e.cono + Number(v('resto') || 0) };
       }).filter(Boolean);
       if (bod.length) await api.guardarBodegaHuevo(g.id, fecha, bod);
       const tol = [...form.querySelectorAll('[data-tolva]')]

@@ -1,5 +1,6 @@
 // Portada: avisos que necesitan atención en todas las áreas construidas.
 import { api } from './api.js';
+import { nombreMes } from './respaldos.js';
 import { esc, fmt, hoy, cargando, errorEn } from './ui.js';
 import { sesion, TIPOS_VENTA } from './sesion.js';
 import { alertasContratos } from './contratos.js';
@@ -56,6 +57,9 @@ export function pantallaInicio(cont) {
       if (bajoAlm) avisos.push(`Almacén: <b>${bajoAlm}</b> artículo${bajoAlm > 1 ? 's' : ''} bajo el mínimo. <a href="#/almacen/existencias">Ver existencias</a>`);
       const negativas = exis.filter((x) => Number(x.existencia_kg) < 0).length;
       if (negativas) avisos.push(`Planta: <b>${negativas}</b> materias primas con existencia negativa; falta el inventario de arranque o alguna llegada.`);
+      const pendRespaldo = (sesion.esAdmin() || sesion.perfil?.rol === 'director') ? await api.respaldoPendiente().catch(() => null) : null;
+      if (pendRespaldo) avisos.unshift(`Respaldo: falta descargar el respaldo de <b>${nombreMes(String(pendRespaldo).slice(0, 7))}</b>. <a href="#/respaldos">Descargar</a>`);
+      if (!vivo) return;
       zona.innerHTML = avisos.length
         ? `<ul class="lista-avisos">${avisos.map((a) => `<li>${a}</li>`).join('')}</ul>`
         : '<p class="vacio">Sin avisos por ahora.</p>';

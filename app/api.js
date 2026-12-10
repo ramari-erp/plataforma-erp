@@ -498,6 +498,15 @@ export const api = {
     }
   },
   async corregirProductoCompra(id, cambios) { return ok(await sb.rpc('corregir_producto_compra', { p_id: id, p: cambios })); },
+  async respaldoMes(desde, hasta) { return ok(await sb.rpc('respaldo_mes', { p_desde: desde, p_hasta: hasta })); },
+  async registrarRespaldo(mes) { return ok(await sb.rpc('registrar_respaldo', { p_mes: mes })); },
+  async respaldoPendiente() { return ok(await sb.rpc('respaldo_pendiente')); },
+  async respaldosDescargados() {
+    const h = ok(await sb.from('respaldos_descargados').select('mes,descargado_en,descargado_por').order('descargado_en', { ascending: false }).limit(60));
+    const ids = [...new Set(h.map((x) => x.descargado_por).filter(Boolean))];
+    const pf = ids.length ? ok(await sb.from('perfiles').select('id,nombre').in('id', ids)) : [];
+    return h.map((x) => ({ ...x, usuario: pf.find((p) => p.id === x.descargado_por)?.nombre }));
+  },
   async proveedoresTodos() { return ok(await sb.from('proveedores').select('id,nombre,rfc,giro,activo').order('nombre').range(0, 4999)); },
   async proveedoresParecidos() { return ok(await sb.rpc('proveedores_parecidos')); },
   async fusionarProveedores(conservar, quitar) { return ok(await sb.rpc('fusionar_proveedores', { p_conservar: conservar, p_quitar: quitar })); },
