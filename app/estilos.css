@@ -349,3 +349,4 @@ td.notas-celda { white-space: normal; min-width: 200px; color: var(--texto-suave
 input.sin-elegir { border-color: var(--alerta); box-shadow: 0 0 0 1px var(--alerta); }
 .celda-concepto { min-width: 16rem; }
 .celda-concepto input { width: 100%; }
+.celda-rfc { width: 11em; }

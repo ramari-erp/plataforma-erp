@@ -114,6 +114,21 @@ const txt2 = async (pg, s) => (await pg.textContent(s)).replace(/\s+/g, ' ').tri
     console.log(nombre, 'producto aceptado:', JSON.stringify(await pg.evaluate(() => window.__productos)));
     await scroll('productos');
 
+    // Proveedores repetidos
+    pg.on('dialog', (d) => d.accept());
+    await pg.goto('http://local/#/compras/proveedores'); await pg.waitForSelector('#tabla-parecidos');
+    console.log(nombre, 'parecidos:', await txt2(pg, '#tabla-parecidos tbody'));
+    await pg.click('#tabla-parecidos tr[data-a="5"] [data-quedar="a"]'); await pg.waitForTimeout(150);
+    await pg.waitForSelector('#tabla-parecidos'); await pg.click('#tabla-parecidos tr[data-a="7"] [data-distintos]'); await pg.waitForTimeout(150);
+    await pg.waitForSelector('#tabla-proveedores');
+    await pg.fill('#filtros-proveedores [name=buscar]', 'ecozoo'); await pg.waitForTimeout(80);
+    await pg.click('#tabla-proveedores tr[data-id="4"] [data-juntar]');
+    await pg.fill('#tabla-proveedores tr[data-de="4"] [name=destino]', 'landus'); await pg.waitForSelector('.sugerencias:not(.oculto) li[data-i]');
+    await pg.click('.sugerencias li[data-i]'); await pg.waitForTimeout(150);
+    console.log(nombre, 'fusiones:', JSON.stringify(await pg.evaluate(() => [window.__fusiones, window.__distintos])));
+    await scroll('proveedores');
+    await pg.screenshot({ path: `${OUT}/${nombre}-proveedores.png`, fullPage: true });
+
     // Cuentas
     await pg.goto('http://local/#/compras/cuentas'); await pg.waitForSelector('#tabla-saldos');
     console.log(nombre, 'saldos:', (await pg.textContent('#saldos-cuentas .kpis')).replace(/\s+/g, ' ').trim());

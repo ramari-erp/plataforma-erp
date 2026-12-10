@@ -3,20 +3,39 @@
 
 El reporte es el "Reporte de Compras por Proveedor" de CONTPAQi (ene–dic 2026, pesos): por proveedor, cada producto con
 cantidad e importes del año. De ahí salen:
-  1. El catálogo de proveedores (nombre sin "(DOLARES)/(PESOS)", giro = lo que más se le compra).
+  1. El catálogo de proveedores (datos/0011; uno por clave_proveedor(), giro = lo que más se le compra).
   2. Precio de los artículos del almacén cuyo costo inicial era desconocido: precio promedio SIN IVA
      (Σ neto − descuento ÷ Σ cantidad) del producto equivalente del reporte. Solo los equivalentes claros (ver PRECIOS);
      los genéricos (balero, chumacera, arrancador, candado…) o con unidades dudosas quedan fuera hasta confirmarlos.
 Repetible: proveedores por nombre normalizado; los precios solo llenan costos que siguen vacíos (null).
 Va DESPUÉS de la migración 0039 (usa articulos.piezas_por_paquete).
 """
-import re, collections
+import re, collections, unicodedata
 from pathlib import Path
 import openpyxl
 
 RAIZ = Path(__file__).resolve().parent.parent
 ORIGEN = RAIZ / 'docs/compras/Reporte_de_Compras_2026.xlsx'
 DESTINO = RAIZ / 'supabase/datos/0008_precios_y_proveedores.sql'
+DESTINO_PROV = RAIZ / 'supabase/datos/0011_proveedores.sql'
+# errores de dedo en el reporte: nombre malo -> nombre bueno
+ALIAS_PROVEEDORES = {'PROTEINA LACTEAS PROLAC': 'PROTEINA LACTEA PROLAC SA DE CV'}
+SUFIJO = re.compile(r'\s+(S\s?A\s?P\s?I|S\s?P\s?R|S\s?A|S\s?C|A\s?C|S|DE)(\s+DE)?(\s+(R\s?L|R\s?I|C\s?V|C))*(\s+DE\s+(C\s?V|C))?$')
+
+
+def clave_proveedor(n):
+    """Igual que clave_proveedor() de la migración 0043."""
+    s = unicodedata.normalize('NFD', str(n).upper())
+    s = ''.join(c for c in s if unicodedata.category(c) != 'Mn')
+    s = re.sub(r'"[^"]*"?', ' ', s)
+    s = re.sub(r'\((DOLARES|PESOS|USD|MXN)\)', ' ', s)
+    s = re.sub(r'\s+', ' ', re.sub(r'[^A-Z0-9 ]', ' ', s)).strip()
+    for _ in range(3):
+        s2 = SUFIJO.sub('', s).strip()
+        if s2 == s:
+            break
+        s = s2
+    return s.replace(' ', '')
 
 # artículo del almacén (código, o nombre si no tiene) -> (producto del reporte, factor, nota)
 # precio = promedio del producto × factor
@@ -177,15 +196,34 @@ def main():
         m = re.match(r'[A-Z]+', f['cod'])
         g = GIROS.get(m.group(0) if m else '', 'otro')
         giros[f['prov']][g] += f['nd']
-    provs = sorted(giros)
+    # Proveedores: uno por clave (sin SA DE CV, acentos ni signos) + alias de errores de dedo; nombre más completo
+    grupos = collections.defaultdict(list)
+    for prov in giros:
+        grupos[clave_proveedor(ALIAS_PROVEEDORES.get(prov, prov))].append(prov)
+    provs = []
+    for k, nombres in grupos.items():
+        nombre = max(nombres, key=lambda n: (n not in ALIAS_PROVEEDORES, len(n)))
+        giro = sum((giros[n] for n in nombres), collections.Counter()).most_common(1)[0][0]
+        provs.append((nombre, giro))
+    provs.sort()
+    sql_prov = ['-- Generado por scripts/generar_precios_almacen.py desde docs/compras/Reporte_de_Compras_2026.xlsx. Repetible.',
+                '-- Proveedores del reporte de compras de CONTPAQi: uno por clave_proveedor() (sin SA DE CV, acentos ni signos).',
+                '-- Va después de la migración 0043. Al final junta los repetidos que ya hubiera.',
+                'with datos (nombre, giro) as (values',
+                ',\n'.join(f'  ({q(n)}, {q(g)})' for n, g in provs),
+                ')',
+                'insert into proveedores (nombre, giro)',
+                'select d.nombre, d.giro from datos d',
+                'where not exists (select 1 from proveedores p where clave_proveedor(p.nombre) = clave_proveedor(d.nombre));', '',
+                '-- Errores de dedo del reporte: se juntan con el bueno']
+    for malo, bueno in ALIAS_PROVEEDORES.items():
+        sql_prov += [f"select fusionar_proveedores(b.id, array_agg(m.id)) from proveedores b, proveedores m",
+                     f"where clave_proveedor(b.nombre) = clave_proveedor({q(bueno)}) and clave_proveedor(m.nombre) = clave_proveedor({q(malo)}) group by b.id;"]
+    sql_prov += ['', 'select fusionar_proveedores_iguales();', '']
+    DESTINO_PROV.write_text('\n'.join(sql_prov), encoding='utf-8')
 
     out = ['-- Generado por scripts/generar_precios_almacen.py desde docs/compras/Reporte_de_Compras_2026.xlsx. Repetible.',
-           '-- 1) Proveedores del reporte de compras de CONTPAQi (los que ya existen por nombre no se duplican).',
-           'with datos (nombre, giro) as (values']
-    out.append(',\n'.join(f'  ({q(p)}, {q(giros[p].most_common(1)[0][0])})' for p in provs))
-    out += [')', 'insert into proveedores (nombre, giro)',
-            'select d.nombre, d.giro from datos d',
-            'where not exists (select 1 from proveedores p where nombre_normalizado(p.nombre) = nombre_normalizado(d.nombre));', '',
+           '-- (Los proveedores del reporte pasaron a datos/0011_proveedores.sql.)',
             '-- 2) Costo de los artículos del almacén que no tenían precio: promedio de compra 2026 sin IVA.',
             '--    Solo llena costos vacíos del inventario inicial; luego recalcula el kárdex de cada almacén tocado.',
             'with datos (clave, producto_compras, precio) as (values']
@@ -207,7 +245,7 @@ def main():
             "select sincronizar_alm('inicial', a.id) from almacenes a",
             'where exists (select 1 from inventario_inicial_alm i where i.almacen_id = a.id);', '']
     DESTINO.write_text('\n'.join(out), encoding='utf-8')
-    print(f'{len(provs)} proveedores, {len(precios)} precios -> {DESTINO.relative_to(RAIZ)}')
+    print(f'{len(provs)} proveedores -> {DESTINO_PROV.relative_to(RAIZ)}; {len(precios)} precios -> {DESTINO.relative_to(RAIZ)}')
     for c, p, v in precios:
         print(f'  {c:8} {v:>10,.2f}  {p}')
 

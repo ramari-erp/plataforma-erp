@@ -142,6 +142,12 @@ Todo en español: tablas, columnas, interfaz y mensajes.
   nuevos `revisado = false`; `corregir_producto_compra()`; pestaña Compras → Productos). Cada renglón se ELIGE del catálogo con app/buscador.js
   (artículos del almacén + productos; "+ Agregar como nuevo" explícito → `articulo_nuevo` en almacén / `producto_nuevo` fuera);
   `guardar_compra()` rechaza conceptos sueltos. `api.productosCompra()` pagina de 1,000 en 1,000. Abonos: egresos parciales a la compra.
+  Proveedores (0043, compras_proveedores.js, pestaña Compras → Proveedores): `clave_proveedor(nombre)` (sin acentos, signos, apodos entre
+  comillas, "(DOLARES)" ni SA DE CV/S DE RL…); trigger `proveedor_repetido` impide alta o renombre con clave de otro; `proveedor_de()` busca
+  por clave. `fusionar_proveedores(conservar, quitar[])` (admin; mueve llegadas_mp, contratos_mp, notas_entrada, entradas_alm,
+  contratos_proveedor, compras, facturas_proveedor, egresos — si se agrega una tabla con proveedor_id, agregarla ahí y en
+  `usos_proveedor`), `fusionar_proveedores_iguales()`, `proveedores_parecidos()` (distancia_texto propia, sin extensiones) y
+  `proveedores_distintos`. Proveedores del reporte CONTPAQi en datos/0011 (generar_precios_almacen.py; ya no en datos/0008).
   Berries (0038): `facturar_ventas(numero, empresa, fecha, ventas[])` = una factura para varias ventas (cada venta guarda su parte);
   Cobranza → estado de cuenta "Una factura para varias ventas" y en el pago "Pagar la factura completa".
 - Almacenes de planta (`grupos_almacen`): Sorgo (zona roja 4,800 t + 10 t tolvas) y Maíz (zona amarilla 1,350 t + 10 t) separados (0023).

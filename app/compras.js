@@ -7,6 +7,7 @@ import { formularioCompra } from './compras_formulario.js';
 import { seccionPagos, seccionRevision, prepararPago } from './compras_pagos.js';
 import { seccionCuentas } from './compras_cuentas.js';
 import { seccionProductos } from './compras_productos.js';
+import { seccionProveedores } from './compras_proveedores.js';
 import { AREAS } from './almacen_comun.js';
 
 export const n2 = new Intl.NumberFormat('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -27,7 +28,7 @@ const etiqueta = ([c, t]) => `<span class="estado ${c}">${t}</span>`;
 
 const SECCIONES = [
   ['compras', 'Compras'], ['porpagar', 'Por pagar'], ['pagos', 'Pagos y egresos'], ['contratos', 'Contratos'], ['cuentas', 'Cuentas'],
-  ['productos', 'Productos'], ['generales', 'Generales por prorratear'], ['familia', 'Familia'], ['revision', 'Revisión de pagos'],
+  ['productos', 'Productos'], ['proveedores', 'Proveedores'], ['generales', 'Generales por prorratear'], ['familia', 'Familia'], ['revision', 'Revisión de pagos'],
 ];
 
 export async function contextoCompras() {
@@ -59,7 +60,7 @@ export function pantallaCompras(cont, seccion) {
       const ctx = actual[0] === 'revision' ? {} : await contextoCompras();
       if (!vivo) return;
       const sigue = () => vivo;
-      ({ compras: seccionComprasLista, porpagar: seccionPorPagar, pagos: seccionPagos, contratos: seccionContratos, cuentas: seccionCuentas, productos: seccionProductos,
+      ({ compras: seccionComprasLista, porpagar: seccionPorPagar, pagos: seccionPagos, contratos: seccionContratos, cuentas: seccionCuentas, productos: seccionProductos, proveedores: seccionProveedores,
         generales: seccionGenerales, familia: seccionFamilia, revision: seccionRevision })[actual[0]](z, ctx, sigue);
     } catch (e) { if (vivo) errorEn(zona, e); }
   })();

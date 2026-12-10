@@ -494,6 +494,11 @@ export const api = {
     }
   },
   async corregirProductoCompra(id, cambios) { return ok(await sb.rpc('corregir_producto_compra', { p_id: id, p: cambios })); },
+  async proveedoresTodos() { return ok(await sb.from('proveedores').select('id,nombre,rfc,giro,activo').order('nombre').range(0, 4999)); },
+  async proveedoresParecidos() { return ok(await sb.rpc('proveedores_parecidos')); },
+  async fusionarProveedores(conservar, quitar) { return ok(await sb.rpc('fusionar_proveedores', { p_conservar: conservar, p_quitar: quitar })); },
+  async marcarProveedoresDistintos(a, b) { return ok(await sb.rpc('marcar_proveedores_distintos', { p_a: a, p_b: b })); },
+  async guardarProveedor(id, cambios) { return ok(await sb.rpc('guardar_proveedor', { p_id: id, p: cambios })); },
   async proveedoresCompras() { return ok(await sb.from('proveedores').select('id,nombre,rfc').eq('activo', true).order('nombre')); },
   async guardarCompra(compra, renglones, facturas, id) {
     return ok(await sb.rpc('guardar_compra', { p_compra: compra, p_renglones: renglones, p_facturas: facturas ?? null, p_id: id ?? null }));
