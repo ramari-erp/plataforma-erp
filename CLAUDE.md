@@ -171,6 +171,9 @@ Todo en español: tablas, columnas, interfaz y mensajes.
   de ventas), depreciación (depreciacion_aves), 'inversión en crianza' (área aves de granja de crianza mientras hay parvada en crianza: NO es
   costo, se muestra aparte), 'sin repartir'. `ventas_actividades()` (actividad_venta por especie; gallina = aves) y `produccion_actividades()`
   (kg y piezas de huevo). Nómina, talleres y vehículos: sumarlos aquí como nuevas fuentes cuando existan.
+  Por granja (0048): `costos_detalle()` = lo mismo con granja_id (planta por kg de alimento de cada granja+área; generales empresa por ventas de
+  cada granja+actividad); `costos_actividades()` = su suma. `produccion_granjas()`. Pantalla: estado de costos con columna por granja (directos,
+  indirectos, gastos de operación, como los formatos COSTO_HUEVO/COSTOS_CERDOS) y panel lateral por granja con sus movimientos (entradas_granja).
 - Almacenes de planta (`grupos_almacen`): Sorgo (zona roja 4,800 t + 10 t tolvas) y Maíz (zona amarilla 1,350 t + 10 t) separados (0023).
 - Materias primas nuevas: `crear_materia_prima()` (capturista de planta) las deja `revisada = false`; el
   administrador las revisa en Planta → Materias primas. Duplicados por `nombre_normalizado()` (sin acentos).

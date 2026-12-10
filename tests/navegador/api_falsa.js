@@ -181,6 +181,17 @@ export const api = {
     { actividad: 'berries', tipo: 'directo', rubro: 'otros', importe: 50000 }, { actividad: 'sin repartir', tipo: 'planta', rubro: 'otros', importe: 1000 }]; },
   async ventasActividades() { return [{ actividad: 'aves', granja_id: 7, ingresos: 1500000 }, { actividad: 'cerdos', granja_id: 3, ingresos: 1100000 },
     { actividad: 'berries', granja_id: 9, ingresos: 300000 }, { actividad: 'otros', granja_id: null, ingresos: 5000 }]; },
+  async costosDetalle(desde) { window.__costosDesde = desde; const G = { 7: 'Paraíso', 5: 'Durazno', 3: 'Palenque' }; return [
+    ['aves', 7, 'directo', 'alimento', 520000], ['aves', 5, 'directo', 'alimento', 300000], ['aves', 7, 'directo', 'empaque', 40000], ['aves', 5, 'directo', 'empaque', 24000],
+    ['aves', 5, 'general de granja', 'luz', 12000], ['aves', 7, 'generales empresa', 'otros', 18000], ['aves', 5, 'generales empresa', 'otros', 12000],
+    ['aves', 7, 'depreciación', 'depreciación de parvada', 90000], ['aves', 5, 'depreciación', 'depreciación de parvada', 55000], ['aves', 7, 'planta', 'mantenimiento', 9000],
+    ['aves', 7, 'inversión en crianza', 'alimento', 210000], ['cerdos', 3, 'directo', 'alimento', 1250000], ['cerdos', 3, 'generales empresa', 'otros', 40000],
+    ['berries', null, 'directo', 'otros', 50000], ['sin repartir', null, 'planta', 'otros', 1000]]
+    .map(([actividad, granja_id, tipo, rubro, importe]) => ({ actividad, granja_id, granja: G[granja_id] || null, tipo, rubro, importe })); },
+  async produccionGranjas() { return [{ actividad: 'aves', granja_id: 7, unidad: 'kg de huevo', cantidad: 221158 }, { actividad: 'aves', granja_id: 5, unidad: 'kg de huevo', cantidad: 150000 },
+    { actividad: 'aves', granja_id: 7, unidad: 'piezas de huevo', cantidad: 3523744 }, { actividad: 'aves', granja_id: 5, unidad: 'piezas de huevo', cantidad: 2400000 }]; },
+  async entradasGranja() { return [{ fecha: f(-3), area: 'aves', rubro: 'alimento', concepto: 'Alimento postura', detalle: 'Orden 120 · 12,000 kg', importe: 98000, carga_costo: true },
+    { fecha: f(-2), area: null, rubro: 'luz', concepto: 'CFE', detalle: 'General de la granja', importe: 12000, carga_costo: true }]; },
   async produccionActividades() { return [{ actividad: 'aves', unidad: 'kg de huevo', cantidad: 371158 }, { actividad: 'aves', unidad: 'piezas de huevo', cantidad: 5923744 }]; },
   async respaldoMes(desde, hasta) { window.__respaldo = { desde, hasta };
     return { Ventas: [{ id: 10, fecha: '2026-11-03', cliente: 'SUREXPORT', total: 152340.5, moneda: 'USD', facturas: ['SX-1', 'SX-2'] }], Compras: [],

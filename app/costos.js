@@ -26,10 +26,10 @@ export function pantallaCostos(cont, seccion) {
   const cargar = async () => {
     cargando(z);
     try {
-      const [costos, ventas, prod] = await Promise.all([api.costosActividades(f.desde.value, f.hasta.value), api.ventasActividades(f.desde.value, f.hasta.value),
-        api.produccionActividades(f.desde.value, f.hasta.value)]);
+      const [costos, ventas, prod] = await Promise.all([api.costosDetalle(f.desde.value, f.hasta.value), api.ventasActividades(f.desde.value, f.hasta.value),
+        api.produccionGranjas(f.desde.value, f.hasta.value)]);
       if (!vivo) return;
-      if (actual === 'resumen') resumen(z, costos, ventas); else actividad(z, actual, costos, ventas, prod);
+      if (actual === 'resumen') resumen(z, costos, ventas); else actividad(z, actual, costos, ventas, prod, { desde: f.desde.value, hasta: f.hasta.value });
     } catch (e) { errorEn(z, e); }
   };
   f.addEventListener('change', cargar);
@@ -72,30 +72,98 @@ function resumen(z, costos, ventas) {
     series: [{ nombre: 'Ventas', color: colorSerie(0), valores: filas.map((r) => r.ing) }, { nombre: 'Costos', color: colorSerie(1), valores: filas.map((r) => r.total) }] });
 }
 
-function actividad(z, k, costos, ventas, prod) {
+// ---------- Una actividad: estado de costos con una columna por granja (como los formatos de costos) ----------
+const ORDEN_RUBROS = ['personal', 'nómina', 'alimento', 'medicamento', 'vacuna', 'material veterinario', 'útiles y herramientas', 'mantenimiento', 'luz', 'agua', 'gas',
+  'uniformes', 'laboratorio', 'detergentes y desinfectantes', 'empaque', 'papelería', 'renta', 'fletes', 'combustible', 'depreciación de parvada', 'pérdida por mortalidad'];
+const NOMBRE_RUBRO = { 'depreciación de parvada': 'Agotamiento (depreciación de parvada)', 'pérdida por mortalidad': 'Mortalidad (valor de aves muertas)', personal: 'Nómina / personal' };
+const rubroTxt = (r) => NOMBRE_RUBRO[r] || (r ? r.charAt(0).toUpperCase() + r.slice(1) : 'Otros');
+const ordenRubro = (a, b) => { const i = ORDEN_RUBROS.indexOf(a), j = ORDEN_RUBROS.indexOf(b); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j) || a.localeCompare(b); };
+const SECCIONES = [
+  ['Costos directos', ['directo', 'general de granja', 'depreciación'], 'Total costos directos'],
+  ['Costos indirectos', ['planta'], 'Total costos indirectos'],
+  ['Gastos de operación', ['generales empresa'], 'Total gastos de operación'],
+];
+
+function actividad(z, k, costos, ventas, prod, periodo) {
   const c = costos.filter((x) => x.actividad === k && x.tipo !== 'inversión en crianza');
   const crianza = costos.filter((x) => x.actividad === k && x.tipo === 'inversión en crianza');
+  const prodK = prod.filter((p) => p.actividad === k);
+  const ventasK = ventas.filter((v) => v.actividad === k);
+  const ids = [...new Set([...c.map((x) => x.granja_id), ...ventasK.map((v) => v.granja_id), ...prodK.map((p) => p.granja_id)])];
+  const nombre = (id) => (id == null ? 'Sin granja' : costos.find((x) => x.granja_id === id)?.granja || `Granja ${id}`);
+  const costoDe = (id) => sumar(c.filter((x) => x.granja_id === id));
+  const granjas = ids.sort((a, b) => (a == null) - (b == null) || costoDe(b) - costoDe(a));
+  const ventaDe = (id) => ventasK.filter((v) => v.granja_id === id).reduce((s, v) => s + Number(v.ingresos || 0), 0);
+  const prodDe = (id, u) => Number(prodK.find((p) => p.granja_id === id && p.unidad === u)?.cantidad || 0);
+  const kgTot = prodK.filter((p) => p.unidad === 'kg de huevo').reduce((s, p) => s + Number(p.cantidad), 0);
+  const pzTot = prodK.filter((p) => p.unidad === 'piezas de huevo').reduce((s, p) => s + Number(p.cantidad), 0);
   const total = sumar(c), ing = ingresosDe(ventas, k);
-  const rubros = [...new Set(c.map((x) => x.rubro))].map((r) => ({ r, por: Object.fromEntries(TIPOS.map(([t]) => [t, sumar(c.filter((x) => x.rubro === r && x.tipo === t))])), total: sumar(c.filter((x) => x.rubro === r)) }))
-    .sort((a, b) => b.total - a.total);
-  const kgHuevo = Number(prod.find((p) => p.actividad === k && p.unidad === 'kg de huevo')?.cantidad || 0);
-  const piezas = Number(prod.find((p) => p.actividad === k && p.unidad === 'piezas de huevo')?.cantidad || 0);
-  const max = Math.max(...rubros.map((r) => r.total), 1);
+  const celda = (v, b = false) => `<td class="num">${v ? (b ? `<b>${fmt.dinero(v)}</b>` : fmt.dinero(v)) : '—'}</td>`;
+  const fila = (txt, fx, clase = '') => `<tr class="${clase}"><td>${txt}</td>${celda(fx(null, true), true)}${granjas.map((g) => celda(fx(g))).join('')}</tr>`;
+  const de = (tipos, rubro) => (g, todos) => sumar(c.filter((x) => tipos.includes(x.tipo) && (rubro == null || x.rubro === rubro) && (todos || x.granja_id === g)));
+  const secciones = SECCIONES.map(([titulo, tipos, pie]) => {
+    const rubros = [...new Set(c.filter((x) => tipos.includes(x.tipo)).map((x) => x.rubro))].sort(ordenRubro);
+    if (!rubros.length) return '';
+    return `<tr class="fila-grupo"><td colspan="${granjas.length + 2}">${titulo}</td></tr>
+      ${rubros.map((r) => fila(esc(rubroTxt(r)), de(tipos, r))).join('')}${fila(pie, de(tipos, null), 'fila-subtotal')}`;
+  }).join('');
+  const porKg = (g, todos) => { const kg = todos ? kgTot : prodDe(g, 'kg de huevo'); const t = todos ? total : costoDe(g); return kg ? t / kg : 0; };
   z.innerHTML = `
     <div class="kpis">
       <div class="kpi"><span>Ventas</span><b>${fmt.dinero(ing)}</b></div>
       <div class="kpi"><span>Costo total</span><b>${fmt.dinero(total)}</b></div>
       <div class="kpi ${ing - total < 0 ? 'kpi-alerta' : ''}"><span>Resultado</span><b>${fmt.dinero(ing - total)}</b></div>
-      ${kgHuevo ? `<div class="kpi"><span>Costo por kg de huevo</span><b>${fmt.dinero(total / kgHuevo)}</b><small>${Math.round(kgHuevo).toLocaleString('es-MX')} kg producidos</small></div>
-        <div class="kpi"><span>Costo por caja (360)</span><b>${fmt.dinero((total / piezas) * 360)}</b><small>${(piezas / 360).toLocaleString('es-MX', { maximumFractionDigits: 0 })} cajas</small></div>` : ''}
+      ${kgTot ? `<div class="kpi"><span>Costo por kg de huevo</span><b>${fmt.dinero(total / kgTot)}</b><small>${Math.round(kgTot).toLocaleString('es-MX')} kg producidos</small></div>
+        <div class="kpi"><span>Costo por caja (360)</span><b>${fmt.dinero((total / pzTot) * 360)}</b><small>${(pzTot / 360).toLocaleString('es-MX', { maximumFractionDigits: 0 })} cajas</small></div>` : ''}
     </div>
-    ${rubros.length ? `<div class="tabla-scroll margen-arriba"><table id="tabla-rubros"><thead><tr><th>Rubro</th>${TIPOS.map(([, n]) => `<th class="num">${n}</th>`).join('')}<th class="num">Total</th><th class="num">%</th><th class="col-barra"></th></tr></thead>
-      <tbody>${rubros.map((r) => `<tr><td>${esc(r.r)}</td>${TIPOS.map(([t]) => `<td class="num">${r.por[t] ? fmt.dinero(r.por[t]) : '—'}</td>`).join('')}
-        <td class="num"><b>${fmt.dinero(r.total)}</b></td><td class="num">${total ? ((100 * r.total) / total).toLocaleString('es-MX', { maximumFractionDigits: 1 }) : 0} %</td>
-        <td class="col-barra"><span class="barra-rubro" style="width:${Math.max(2, (100 * r.total) / max)}%"></span></td></tr>`).join('')}</tbody>
-      <tfoot><tr><td>Total</td>${TIPOS.map(([t]) => `<td class="num">${fmt.dinero(sumar(c.filter((x) => x.tipo === t)))}</td>`).join('')}<td class="num"><b>${fmt.dinero(total)}</b></td><td></td><td></td></tr></tfoot></table></div>`
+    ${c.length ? `<h3 class="margen-arriba">Estado de costos por granja</h3>
+    <p class="nota">Toca el nombre de una granja para ver su detalle y de dónde sale cada costo.</p>
+    <div class="tabla-scroll"><table id="tabla-estado" class="tabla-estado"><thead><tr><th>Concepto</th><th class="num">Total</th>
+      ${granjas.map((g) => `<th class="num">${g == null ? 'Sin granja' : `<button type="button" class="enlace" data-granja="${g}">${esc(nombre(g))}</button>`}</th>`).join('')}</tr></thead>
+      <tbody>${secciones}
+        ${fila('<b>TOTAL COSTO</b>', (g, t) => (t ? total : costoDe(g)), 'fila-total')}
+        ${kgTot ? `<tr><td>Kg de huevo producidos</td><td class="num">${Math.round(kgTot).toLocaleString('es-MX')}</td>${granjas.map((g) => `<td class="num">${prodDe(g, 'kg de huevo') ? Math.round(prodDe(g, 'kg de huevo')).toLocaleString('es-MX') : '—'}</td>`).join('')}</tr>`
+          + fila('<b>Costo por kg</b>', porKg, 'fila-subtotal') : ''}
+        ${fila('Ventas', (g, t) => (t ? ing : ventaDe(g)))}
+        ${fila('Resultado', (g, t) => (t ? ing - total : ventaDe(g) - costoDe(g)), 'fila-subtotal')}
+      </tbody></table></div>`
       : `<p class="vacio margen-arriba">Todavía no hay costos de ${esc(nombreAct(k).toLowerCase())} en este periodo.</p>`}
-    ${crianza.length ? `<div class="caja caja-info margen-arriba"><p><b>Inversión en crianza: ${fmt.dinero(sumar(crianza))}</b> en el periodo (${crianza.map((x) => `${esc(x.rubro)} ${fmt.dinero(x.importe)}`).join(', ')}).
+    ${crianza.length ? `<div class="caja caja-info margen-arriba"><p><b>Inversión en crianza: ${fmt.dinero(sumar(crianza))}</b> en el periodo (${[...new Set(crianza.map((x) => x.rubro))].map((r) => `${esc(rubroTxt(r))} ${fmt.dinero(sumar(crianza.filter((x) => x.rubro === r)))}`).join(', ')}).
       No es costo del mes: se acumula en el costo de la pollita y se deprecia por kg de huevo cuando la parvada pasa a postura.</p></div>` : ''}
-    <p class="nota">${PENDIENTES}</p>`;
+    <p class="nota">${PENDIENTES}</p>
+    <aside class="panel-lateral oculto" id="panel-granja" aria-label="Detalle de la granja"></aside>`;
+  const panel = z.querySelector('#panel-granja');
+  z.querySelector('#tabla-estado')?.addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-granja]'); if (!b) return;
+    abrirGranja(panel, k, Number(b.dataset.granja), nombre(Number(b.dataset.granja)), c.filter((x) => x.granja_id === Number(b.dataset.granja)),
+      { ventas: ventaDe(Number(b.dataset.granja)), kg: prodDe(Number(b.dataset.granja), 'kg de huevo') }, periodo);
+  });
+}
+
+// Panel lateral: el estado de costos de una granja y los movimientos que lo forman.
+async function abrirGranja(panel, k, id, nombre, c, extra, periodo) {
+  const total = sumar(c);
+  const secciones = SECCIONES.map(([titulo, tipos, pie]) => {
+    const rubros = [...new Set(c.filter((x) => tipos.includes(x.tipo)).map((x) => x.rubro))].sort(ordenRubro);
+    if (!rubros.length) return '';
+    const sub = sumar(c.filter((x) => tipos.includes(x.tipo)));
+    return `<tr class="fila-grupo"><td colspan="3">${titulo}</td></tr>${rubros.map((r) => { const v = sumar(c.filter((x) => tipos.includes(x.tipo) && x.rubro === r));
+      return `<tr><td>${esc(rubroTxt(r))}</td><td class="num">${fmt.dinero(v)}</td><td class="num">${total ? ((100 * v) / total).toFixed(1) : 0} %</td></tr>`; }).join('')}
+      <tr class="fila-subtotal"><td>${pie}</td><td class="num">${fmt.dinero(sub)}</td><td class="num">${total ? ((100 * sub) / total).toFixed(1) : 0} %</td></tr>`;
+  }).join('');
+  panel.innerHTML = `<div class="panel-cabeza"><h2>${esc(nombre)} · ${esc(nombreAct(k))}</h2><button type="button" class="boton boton-chico" data-cerrar aria-label="Cerrar">Cerrar</button></div>
+    <div class="kpis kpis-chicos"><div class="kpi"><span>Costo</span><b>${fmt.dinero(total)}</b></div><div class="kpi"><span>Ventas</span><b>${fmt.dinero(extra.ventas)}</b></div>
+      ${extra.kg ? `<div class="kpi"><span>Costo por kg</span><b>${fmt.dinero(total / extra.kg)}</b></div>` : ''}</div>
+    <table class="tabla-estado"><tbody>${secciones}<tr class="fila-total"><td>TOTAL COSTO</td><td class="num">${fmt.dinero(total)}</td><td></td></tr></tbody></table>
+    <h3 class="margen-arriba">Movimientos de la granja</h3><p class="nota">Lo cargado directo a ${esc(nombreAct(k).toLowerCase())} y lo general de la granja (antes de repartir). Los indirectos y gastos de operación se reparten y no tienen movimiento propio aquí.</p>
+    <div id="movs-granja"><p class="nota">Cargando…</p></div>`;
+  panel.classList.remove('oculto');
+  document.body.classList.add('con-panel');
+  panel.querySelector('[data-cerrar]').onclick = () => { panel.classList.add('oculto'); document.body.classList.remove('con-panel'); };
+  try {
+    const movs = (await api.entradasGranja(id, periodo.desde, periodo.hasta)).filter((m) => m.carga_costo && (m.area === k || m.area == null) && Number(m.importe));
+    panel.querySelector('#movs-granja').innerHTML = movs.length ? `<table class="tabla-movs"><tbody>${movs.map((m) => `<tr><td>${fmt.fecha(m.fecha)}<small>${esc(rubroTxt(m.rubro))}${m.area ? '' : ' · general'}</small></td>
+      <td>${esc(m.concepto || '')}<small>${esc(m.detalle || '')}</small></td><td class="num">${fmt.dinero(m.importe)}</td></tr>`).join('')}</tbody></table>`
+      : '<p class="vacio">Sin movimientos directos en el periodo.</p>';
+  } catch (e) { panel.querySelector('#movs-granja').textContent = e.message; }
 }

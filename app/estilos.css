@@ -354,3 +354,20 @@ input.sin-elegir { border-color: var(--alerta); box-shadow: 0 0 0 1px var(--aler
 @media (max-width: 480px) { .campos-dia label:has(.cajas-conos.tres) { grid-column: 1 / -1; } .campos-bodega { grid-template-columns: 1fr; } }
 .col-barra { width: 140px; }
 .barra-rubro { display: block; height: 10px; border-radius: 0 4px 4px 0; background: var(--serie-1); }
+
+/* Costos: estado por granja y panel lateral */
+.tabla-estado { width: 100%; border-collapse: collapse; font-size: .88rem; }
+.tabla-estado th, .tabla-estado td { padding: 6px 10px; border-bottom: 1px solid var(--borde); white-space: nowrap; }
+.tabla-estado td:first-child, .tabla-estado th:first-child { position: sticky; left: 0; background: var(--superficie); white-space: normal; min-width: 160px; }
+.tabla-estado .fila-subtotal td { font-weight: 600; border-top: 1px solid var(--texto-suave); }
+.tabla-estado .fila-total td { font-weight: 700; border-top: 2px solid var(--texto); }
+.tabla-estado .enlace { background: none; border: 0; padding: 0; color: var(--acento, #1f6feb); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; }
+.panel-lateral { position: fixed; top: 0; right: 0; bottom: 0; width: min(520px, 100vw); background: var(--superficie); box-shadow: -8px 0 24px rgba(0,0,0,.18);
+  padding: 16px 18px; overflow-y: auto; z-index: 50; }
+.panel-lateral.oculto { display: none; }
+.panel-cabeza { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+.panel-cabeza h2 { font-size: 1.1rem; margin: 0; }
+.kpis-chicos { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+.tabla-movs { width: 100%; border-collapse: collapse; font-size: .85rem; }
+.tabla-movs td { padding: 6px 4px; border-bottom: 1px solid var(--borde); vertical-align: top; }
+.tabla-movs small { display: block; color: var(--texto-suave); }

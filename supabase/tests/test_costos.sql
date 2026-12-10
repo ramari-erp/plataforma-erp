@@ -31,3 +31,6 @@ select * from costos_actividades('2026-12-01', '2026-12-31');
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000e4';
 select actividad, tipo, rubro, importe from costos_actividades('2026-12-01', '2026-12-31') where rubro in ('fletes', 'otros') order by 1, 2, 3;
 select actividad, round(sum(ingresos), 2) as ingresos from ventas_actividades('2026-12-01', '2026-12-31') where granja_id = :durazno group by 1 order by 1;
+-- 0048: por granja
+select actividad, granja, tipo, rubro, importe from costos_detalle('2026-12-01', '2026-12-31') where rubro in ('fletes', 'otros') order by 1, 2, 3;
+select actividad, count(distinct granja_id) as granjas, sum(cantidad) > 0 as con_huevo from produccion_granjas('2026-11-01', '2026-11-30') group by 1;

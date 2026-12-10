@@ -29,10 +29,15 @@ const FALSAS = { '/app/api.js': 'api_falsa.js' };
     console.log(nombre, 'costos resumen:', (await pg.textContent('#zona-costos .kpis')).replace(/\s+/g, ' ').trim());
     console.log(nombre, 'fila aves:', (await pg.textContent('#tabla-costos tbody tr:first-child')).replace(/\s+/g, ' ').trim());
     await pg.screenshot({ path: `${OUT}/${nombre}-costos.png`, fullPage: true });
-    await pg.click('#tabla-costos a[href="#/costos/aves"]'); await pg.waitForSelector('#tabla-rubros');
+    await pg.click('#tabla-costos a[href="#/costos/aves"]'); await pg.waitForSelector('#tabla-estado');
     console.log(nombre, 'costos aves:', (await pg.textContent('#zona-costos .kpis')).replace(/\s+/g, ' ').trim());
     console.log(nombre, 'crianza:', (await pg.textContent('#zona-costos .caja')).replace(/\s+/g, ' ').trim().slice(0, 90));
+    console.log(nombre, 'encabezado granjas:', (await pg.textContent('#tabla-estado thead')).replace(/\s+/g, ' ').trim());
     await pg.screenshot({ path: `${OUT}/${nombre}-costos-aves.png`, fullPage: true });
+    await pg.click('#tabla-estado [data-granja="5"]'); await pg.waitForSelector('#movs-granja table');
+    console.log(nombre, 'panel granja:', (await pg.textContent('#panel-granja .kpis')).replace(/\s+/g, ' ').trim());
+    await pg.screenshot({ path: `${OUT}/${nombre}-costos-panel.png` });
+    await pg.click('#panel-granja [data-cerrar]');
     await pg.goto('http://local/#/costos/agricultura'); await pg.waitForSelector('#zona-costos .vacio');
     { const w2 = await pg.evaluate(() => document.documentElement.scrollWidth); console.log(nombre, `scroll horizontal costos: ${w2 > vp.width ? `SÍ (${w2})` : 'no'} errores: ${JSON.stringify(errores)}`); }
     if (nombre === 'escritorio') fs.copyFileSync(destino, path.join(OUT, 'respaldo_prueba.xlsx'));
