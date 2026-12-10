@@ -3,6 +3,7 @@ import { api } from './api.js';
 import { esc, fmt, hoy, aviso, cargando, errorEn } from './ui.js';
 import { sesion } from './sesion.js';
 import { parecidas, normalizar } from './materias.js';
+import { campoSitio, mostrarSitio } from './sitios.js';
 
 const ESPECIES = { cerdos: 'Cerdos', aves: 'Aves', ganado: 'Ganado', borregos: 'Borregos', otro: 'Otros' };
 const AREAS = { cerdos: 'Cerdos', aves: 'Aves', ganado: 'Ganado', borregos: 'Borregos' };
@@ -74,6 +75,7 @@ function formularioOrden(zona, formulas, exis, granjas, granjaAreas, alGuardar) 
         <label>Kg reales (pesada)<input type="number" name="kg_reales" min="0.01" step="0.01" inputmode="decimal" placeholder="Si ya se pesó"></label>
         <label>Área<select name="area"><option value="">Elige…</option>${Object.entries(AREAS).map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>
         <label>Granja destino<select name="granja"></select></label>
+        ${campoSitio()}
         <div class="ancho-total caja caja-info oculto" id="campo-nueva-formula"></div>
       </div>
 
@@ -118,6 +120,7 @@ function formularioOrden(zona, formulas, exis, granjas, granjaAreas, alGuardar) 
     const lista = area ? granjas.filter((g) => ids.has(g.id)) : granjas;
     form.granja.innerHTML = `<option value="">Sin granja (queda en planta)</option>${lista.map((g) => `<option value="${g.id}">${esc(g.nombre)}</option>`).join('')}`;
     if (lista.some((g) => String(g.id) === antes)) form.granja.value = antes;
+    mostrarSitio(form);
   };
   pintarGranjas();
   form.area.addEventListener('change', pintarGranjas);
@@ -308,6 +311,7 @@ function formularioOrden(zona, formulas, exis, granjas, granjaAreas, alGuardar) 
       form.area.value = o.area || '';
       pintarGranjas();
       form.granja.value = o.granja_id ? String(o.granja_id) : '';
+      form.sitio.value = o.area === 'cerdos' ? await api.sitioDe('ordenes_produccion', o.id).catch(() => '') : '';
       form.kg_solicitados.value = o.kg_solicitados ?? o.kg_producidos;
       form.kg_reales.value = o.kg_reales ?? '';
       form.notas.value = o.notas || '';
@@ -365,6 +369,7 @@ function formularioOrden(zona, formulas, exis, granjas, granjaAreas, alGuardar) 
         formulaId: Number(form.formula.value),
         granjaId: form.granja.value ? Number(form.granja.value) : null,
         area: form.area.value || null,
+        sitio: form.sitio.value,
         kg: kgSol,
         kgReales: kgReal,
         ordenId,

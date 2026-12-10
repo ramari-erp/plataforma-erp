@@ -25,6 +25,12 @@ const FALSAS = { '/app/api.js': 'api_falsa.js' };
     await pg.waitForFunction(() => window.__desecho);
     console.log(nombre, 'sitios:', JSON.stringify(await pg.evaluate(() => [window.__sitio, window.__desecho])));
     { const w = await pg.evaluate(() => document.documentElement.scrollWidth); console.log(nombre, `scroll horizontal cerdos: ${w > vp.width ? `SÍ (${w})` : 'no'} errores: ${JSON.stringify(errores)}`); }
+    await pg.goto('http://local/#/almacen/pedidos'); await pg.waitForSelector('#caja-pedido summary'); await pg.click('#caja-pedido summary');
+    const antes = await pg.isVisible('#form-pedido [name=sitio]');
+    await pg.selectOption('#form-pedido [name=area]', 'cerdos');
+    console.log(nombre, 'sitio en pedido:', antes, '→', await pg.isVisible('#form-pedido [name=sitio]'), JSON.stringify(await pg.$$eval('#form-pedido [name=sitio] option', (o) => o.map((x) => x.textContent))));
+    await pg.goto('http://local/#/ventas/cerdo'); await pg.waitForSelector('#form-venta [name=muertos]');
+    console.log(nombre, 'venta cerdo con sitio:', await pg.$$eval('#renglones-venta [name=sitio]', (s) => s.length), await pg.$eval('#renglones-venta', (b) => b.closest('table').querySelector('thead').textContent.includes('Sitio')));
     await pg.goto('http://local/#/costos/cerdos'); await pg.waitForSelector('#tabla-sitio1');
     const filaLechon = await pg.$$eval('#tabla-sitio1 tr', (trs) => trs.map((t) => t.textContent.replace(/\s+/g, ' ').trim()).filter((t) => /lechón destetado|Costo neto|Lechones destetados/.test(t)));
     console.log(nombre, 'sitio 1:', JSON.stringify(filaLechon));

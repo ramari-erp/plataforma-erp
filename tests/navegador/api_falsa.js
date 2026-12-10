@@ -31,6 +31,8 @@ const llegadas = [
 let provs = [{ id: 1, nombre: 'LANDUS' }, { id: 4, nombre: 'LABORATORIOS ECOZOO SA DE CV' }, { id: 9, nombre: 'COMERCIALIZADORA ECOZOO SA DE CV' }];
 const usuarios = [{ id: 'a', email: 'admin@ramarierp.com', nombre: 'Rafael', rol: 'administrador', activo: true, modulos: [] }];
 export const api = {
+  async sitioDe() { return 'sitio 1'; },
+  async sitiosVenta() { return []; },
   async sesion() { return sesion; },
   async entrar(e, pw) { if (pw !== 'bien') throw new Error('Correo o contraseña incorrectos.'); sesion = { user: { email: e } }; },
   async salir() { sesion = null; }, alCambiarSesion() {},

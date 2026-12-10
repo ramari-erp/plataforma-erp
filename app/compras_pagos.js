@@ -1,5 +1,6 @@
 // Compras → pagos y egresos (lo que sale de cada cuenta) y la revisión del dueño (galería de comprobantes).
 import { api } from './api.js';
+import { campoSitio, enlazarSitio } from './sitios.js';
 import { esc, fmt, hoy, aviso, cargando, errorEn } from './ui.js';
 import { normalizar } from './materias.js';
 import { AREAS } from './almacen_comun.js';
@@ -72,6 +73,7 @@ function formularioPago(zona, ctx, previo, alGuardar) {
         <label>Categoría<select name="categoria_egreso_id">${opciones(ctx.categorias.map((c) => [c.id, c.nombre]), e.categoria_egreso_id || prep.categoria_egreso_id, 'Elige…')}</select></label>
         <label>Granja<select name="granja_id">${opciones(ctx.granjas.map((g) => [g.id, g.nombre]), e.granja_id, 'General (se prorratea)')}</select></label>
         <label>Área<select name="area">${opciones(AREAS, e.area || '')}</select></label>
+        ${campoSitio(e.sitio || '')}
         <label class="d-familia">Hermano<select name="familiar_id">${opciones(ctx.familiares.map((x) => [x.id, x.nombre]), e.familiar_id, 'Toda la familia (se reparte)')}</select></label>
         <label class="ancho2">A quién se pagó<input name="beneficiario" value="${esc(e.beneficiario || '')}" placeholder="Ej. CFE, SAT, nómina semana 49"></label>
       </div></fieldset>
@@ -82,6 +84,8 @@ function formularioPago(zona, ctx, previo, alGuardar) {
     <button class="boton boton-primario" type="submit">${e.id ? 'Guardar cambios' : 'Registrar pago'}</button>
     ${e.id || prep.aplicaciones ? '<button class="boton" type="button" data-cancelar>Cancelar</button>' : ''}</form>`;
   const f = zona.querySelector('form'), za = f.querySelector('#aplicar-a');
+  enlazarSitio(f);
+  if (e.id && e.area === 'cerdos' && e.sitio === undefined) api.sitioDe('egresos', e.id).then((s) => { f.sitio.value = s; }).catch(() => {});
   let pendientes = [];
   const familia = ctx.categorias.find((c) => c.nombre === 'Familia');
   const leerAplic = () => [...za.querySelectorAll('[data-aplicar]')].map((i) => {
@@ -159,7 +163,7 @@ function formularioPago(zona, ctx, previo, alGuardar) {
       boton.disabled = true;
       const id = await api.guardarEgreso({ fecha: f.fecha.value, cuenta_id: f.cuenta_id.value, monto: f.monto.value, forma: f.forma.value, referencia: f.referencia.value,
         proveedor_id: prov?.id ?? null, proveedor_nombre: f.proveedor.value, categoria_egreso_id: f.categoria_egreso_id.value, granja_id: f.granja_id.value,
-        area: f.area.value, familiar_id: f.familiar_id.value, beneficiario: f.beneficiario.value, notas: f.notas.value }, aplicaciones, e.id);
+        area: f.area.value, sitio: f.sitio.value, familiar_id: f.familiar_id.value, beneficiario: f.beneficiario.value, notas: f.notas.value }, aplicaciones, e.id);
       const archivos = [...(f.comprobantes.files || [])];
       if (archivos.length) {
         const rutas = [...(e.comprobantes || [])];

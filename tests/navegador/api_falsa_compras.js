@@ -21,6 +21,8 @@ const egresos = [
 ];
 
 export const api = {
+  async sitioDe() { return 'sitio 1'; },
+  async sitiosVenta() { return []; },
   ...base,
   async miPerfil() { return w().__perfilPrueba || { id: 'a', nombre: 'Rafael', rol: 'administrador', activo: true, modulos: ['compras'], captura: ['compras'] }; },
   async proveedoresCompras() { return proveedores.slice(); },

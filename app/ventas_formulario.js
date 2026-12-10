@@ -1,5 +1,6 @@
 // Ventas: formulario de captura y edición (encabezado, renglones, facturas, cuenta de depósito).
 import { api } from './api.js';
+import { opcionesSitio } from './sitios.js';
 import { esc, fmt, hoy, aviso } from './ui.js';
 import { sesion } from './sesion.js';
 import { normalizar } from './materias.js';
@@ -72,7 +73,7 @@ export function formulario(zona, especie, { clientes, destinos = new Map(), cuen
 
       <h3>${t.merma ? 'Cajas por granja y calidad' : t.producto ? 'Productos' : 'Detalle'}</h3>
       <div class="tabla-scroll"><table class="tabla-captura">
-        <thead><tr>${t.producto ? '<th>Producto</th>' : ''}<th>Granja</th>${t.presentacion ? '<th>Presentación</th>' : ''}${t.calidad ? '<th>Calidad</th>' : ''}
+        <thead><tr>${t.producto ? '<th>Producto</th>' : ''}<th>Granja</th>${t.sitio ? '<th>Sitio</th>' : ''}${t.presentacion ? '<th>Presentación</th>' : ''}${t.calidad ? '<th>Calidad</th>' : ''}
           <th class="num">${t.unidad}</th><th class="num">Kg ${t.pesadaUnica ? 'brutos (repartidos)' : t.merma ? 'brutos (báscula)' : conMerma ? 'brutos' : t.producto ? '(opcional)' : 'totales'}</th>${t.producto ? '' : '<th class="num">Peso prom.</th>'}
           ${conMerma ? '<th class="num">Merma kg</th><th class="num">Kg netos</th>' : ''}${t.precioPor ? '<th>Cobrar</th>' : ''}<th class="num">${precioLabel}</th><th class="num">Importe</th><th></th></tr></thead>
         <tbody id="renglones-venta"></tbody>
@@ -210,6 +211,7 @@ export function formulario(zona, especie, { clientes, destinos = new Map(), cuen
     return `<tr>
       ${t.producto ? `<td><select name="producto" aria-label="Producto">${opcionesProducto(r.producto_id)}</select></td>` : ''}
       <td><select name="granja" aria-label="Granja"><option value="">—</option>${granjas.map((g) => `<option value="${g.id}" ${String(r.granja_id) === String(g.id) ? 'selected' : ''}>${esc(g.nombre)}</option>`).join('')}</select></td>
+      ${t.sitio ? `<td><select name="sitio" aria-label="Sitio">${opcionesSitio(r.sitio || '', true)}</select></td>` : ''}
       ${t.presentacion ? `<td><input name="presentacion" list="presentaciones-${especie}" maxlength="40" value="${esc(r.presentacion || '')}" aria-label="Presentación" placeholder="12 x 18 oz, granel…"></td>` : ''}
       ${t.calidad ? `<td>${listaCalidad(r.calidad)}</td>` : ''}
       <td class="num"><input type="number" class="celda-num" name="cantidad" min="0" step="any" inputmode="decimal" value="${r.cantidad ?? ''}" aria-label="${t.unidad}"><small class="unidad-prod">${esc(unidadDe(r.producto_id))}</small></td>
@@ -245,7 +247,7 @@ export function formulario(zona, especie, { clientes, destinos = new Map(), cuen
       const netos = kg != null ? kg - mermaKg : null;
       const importe = precio == null ? 0 : precio_por === 'unidad' ? cantidad * precio : (netos || 0) * precio;
       return { tr, granja_id: numero(v('granja')), producto_id: numero(v('producto') === NUEVO ? '' : v('producto')), presentacion: v('presentacion').trim(),
-        calidad: v('calidad').trim(), cantidad, kg, precio_kg: precio, precio_por, mermaKg, netos, importe };
+        calidad: v('calidad').trim(), sitio: v('sitio'), cantidad, kg, precio_kg: precio, precio_por, mermaKg, netos, importe };
     });
     return { filas };
   };
@@ -442,6 +444,7 @@ export function formulario(zona, especie, { clientes, destinos = new Map(), cuen
     const renglones = usados.map((f) => ({
       granja_id: f.granja_id || '', calidad: f.calidad, cantidad: f.cantidad, kg: f.kg ?? '', precio_kg: f.precio_kg,
       presentacion: f.presentacion, producto_id: f.producto_id || '', precio_por: f.precio_por, merma_kg: t.mermaRenglon ? f.mermaKg : '',
+      ...(t.sitio ? { sitio: f.sitio } : {}),
     }));
     const boton = form.querySelector('button[type=submit]');
     boton.disabled = true;
@@ -458,7 +461,8 @@ export function formulario(zona, especie, { clientes, destinos = new Map(), cuen
 
   async function editar(v) {
     try {
-      const [renglones, facturas] = await Promise.all([api.renglonesVenta(v.id), api.facturasVenta(v.id)]);
+      const [renglones, facturas, sitios] = await Promise.all([api.renglonesVenta(v.id), api.facturasVenta(v.id), t.sitio ? api.sitiosVenta(v.id).catch(() => []) : []]);
+      if (t.sitio) [...renglones].sort((a, b) => a.id - b.id).forEach((r, i) => { r.sitio = r.sitio ?? sitios[i] ?? ''; });
       editando = v;
       form.fecha.value = v.fecha;
       if (!clientes.some((c) => c.id === v.cliente_id)) clientes.push({ id: v.cliente_id, nombre: v.cliente, rfc: v.rfc });

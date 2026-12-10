@@ -1,5 +1,6 @@
 // Almacén → Entradas (compras y llegadas directas, con factura) y Salidas (directas o consumo del almacén de granja).
 import { api } from './api.js';
+import { campoSitio, enlazarSitio, mostrarSitio } from './sitios.js';
 import { esc, fmt, hoy, aviso, cargando, errorEn } from './ui.js';
 import { sesion } from './sesion.js';
 import { listaArticulos, altaArticulo, nombreArea, cant, numero, opcionesAlmacen, opcionesGranja, opcionesArea } from './almacen_comun.js';
@@ -216,6 +217,7 @@ export function seccionSalidas(zona, ctx) {
         <label class="ancho2">Sale de<select name="almacen" required>${opcionesAlmacen(ctx.almacenesCaptura)}</select></label>
         <label>Se carga a la granja<select name="granja" required>${opcionesGranja(ctx.granjas)}</select></label>
         <label>Área<select name="area">${opcionesArea('')}</select></label>
+        ${campoSitio()}
         <label>Recibe<input name="recibe" maxlength="80" placeholder="Quién se lo llevó"></label>
         <label class="ancho2">Notas<input name="notas" maxlength="300"></label>
       </div>
@@ -234,10 +236,12 @@ export function seccionSalidas(zona, ctx) {
       const a = ctx.almacenes.find((x) => String(x.id) === form.almacen.value);
       if (a?.granja_id) { form.granja.value = String(a.granja_id); form.granja.disabled = true; form.area.value = a.area || ''; }
       else form.granja.disabled = false;
+      mostrarSitio(form);
       try { exis = new Map((await api.existenciasAlm({ almacen: Number(form.almacen.value) })).map((e) => [e.articulo_id, Number(e.existencia)])); } catch { exis = new Map(); }
       tabla.actualizar();
     };
     form.almacen.addEventListener('change', alCambiarAlmacen);
+    enlazarSitio(form);
     tabla.fijar([]); alCambiarAlmacen();
     let editando = null;
     const limpiar = () => {
@@ -252,7 +256,7 @@ export function seccionSalidas(zona, ctx) {
       try {
         const rs = tabla.leer();
         const id = await api.guardarSalidaAlm({ fecha: form.fecha.value, almacen_id: Number(form.almacen.value), granja_id: Number(form.granja.value),
-          area: form.area.value, recibe: form.recibe.value.trim(), notas: form.notas.value.trim() }, rs, editando?.id ?? null);
+          area: form.area.value, sitio: form.sitio.value, recibe: form.recibe.value.trim(), notas: form.notas.value.trim() }, rs, editando?.id ?? null);
         aviso(editando ? `Salida #${id} corregida.` : `Salida #${id} guardada.`);
         limpiar(); recargar();
       } catch (e) { aviso(e.message, 'error'); } finally { boton.disabled = false; }
@@ -261,6 +265,7 @@ export function seccionSalidas(zona, ctx) {
       editando = x;
       form.fecha.value = x.fecha; form.almacen.value = String(x.almacen_id); await alCambiarAlmacen();
       form.granja.value = String(x.granja_id); form.area.value = x.area || ''; form.recibe.value = x.recibe || ''; form.notas.value = x.notas || '';
+      mostrarSitio(form); form.sitio.value = x.area === 'cerdos' ? (x.sitio ?? await api.sitioDe('salidas_alm', x.id).catch(() => '')) : '';
       tabla.fijar(rs.map((r) => ({ etiqueta: arts.etiqueta(ctx.articulos.find((a) => a.id === r.articulo_id) || r.articulos), cantidad: r.cantidad })));
       form.querySelector('#titulo-salida').textContent = `Editar salida #${x.id}`;
       form.querySelector('#btn-cancelar-salida').classList.remove('oculto'); form.classList.add('editando');

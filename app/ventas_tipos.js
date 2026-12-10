@@ -5,7 +5,7 @@ import { fmt } from './ui.js';
 // calidad: 'catalogo' = lista cerrada; 'libre' = texto con sugerencias; null = sin calidad.
 export const TIPOS = {
   huevo:   { nombre: 'Huevo',     unidad: 'Cajas',    area: 'aves',     calidad: 'catalogo', obligaCalidad: true, fotoPesada: true, destino: true, merma: 2, pesadaUnica: true },
-  cerdo:   { nombre: 'Cerdo',     unidad: 'Cerdos',   area: 'cerdos',   calidad: 'catalogo', obligaCalidad: true, fotoPesada: true, muertos: true },
+  cerdo:   { nombre: 'Cerdo',     unidad: 'Cerdos',   area: 'cerdos',   calidad: 'catalogo', obligaCalidad: true, fotoPesada: true, muertos: true, sitio: true },
   ganado:  { nombre: 'Ganado',    unidad: 'Cabezas',  area: 'ganado',   calidad: 'catalogo', obligaCalidad: true, fotoPesada: true },
   borrego: { nombre: 'Borregos',  unidad: 'Cabezas',  area: 'borregos', calidad: 'libre', obligaCalidad: true, fotoPesada: true },
   berries: { nombre: 'Berries',   unidad: 'Cajas',    area: 'berries',  calidad: 'libre', presentacion: true, mermaRenglon: true,

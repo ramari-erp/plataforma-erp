@@ -195,7 +195,10 @@ async function sitio1(z, periodo) {
   const sinDatos = g.filter((x) => !x.p.semanas).map((x) => x.granja);
   z.innerHTML = `<h3>Sitio 1: costo por lechón destetado</h3>
     <p class="nota">Costo de maternidad, gestación y reemplazos de cada granja ÷ lechones destetados de los resúmenes semanales (Cerdos → Sitio 1 semanal).
-      En granjas que también tienen destete o engorda, el alimento se separa por la fórmula y lo demás en proporción a los kg de alimento de cada sitio.</p>
+      Lo que se registró con sitio (órdenes, compras, salidas y pedidos de almacén, pagos) va completo a su sitio; lo de "general cerdo" se reparte
+      en proporción a los kg de alimento de sitio 1. Una orden sin sitio toma el de su fórmula.</p>
+    ${g.some((x) => N(x.desecho?.sin_sitio)) ? `<div class="caja caja-alerta"><p>Hay ventas de desecho sin sitio que no se restaron: ${g.filter((x) => N(x.desecho?.sin_sitio)).map((x) => `<b>${esc(x.granja)}</b> ${fmt.dinero(x.desecho.sin_sitio)}`).join(', ')}.
+      Márcales el sitio en la venta (Ventas → Cerdo) para que cuenten.</p></div>` : ''}
     ${sinDatos.length ? `<div class="caja caja-alerta"><p>Sin semanas capturadas en el periodo: <b>${sinDatos.map(esc).join(', ')}</b>. Sin lechones destetados no se puede sacar el costo por lechón.</p></div>` : ''}
     <div class="tabla-scroll margen-arriba"><table class="tabla-estado" id="tabla-sitio1"><thead><tr><th>Concepto</th>${g.map((x) => `<th class="num">${esc(x.granja)}</th>`).join('')}</tr></thead><tbody>
       ${grupo('Productividad')}
@@ -216,7 +219,8 @@ async function sitio1(z, periodo) {
       ${etapas.map((e) => fila(`${esc(e)} (kg)`, (x) => num(alim(x, e, 'kg')))).join('')}
       ${fila('Total kg de alimento', (x) => num(N(x.kg_alimento_s1)), 'fila-subtotal')}
       ${fila('Kg de alimento por lechón destetado', (x) => num(x.dest && N(x.kg_alimento_s1) / x.dest, 1))}
-      ${fila('Parte de los costos de cerdos que es sitio 1', (x) => (x.fraccion == null ? 'sin alimento' : `${(100 * x.fraccion).toFixed(0)} %`))}
+      ${fila('Costos "general cerdo" (antes de repartir)', (x) => $(N(x.general_cerdo)))}
+      ${fila('Parte de lo general que va a sitio 1', (x) => (x.fraccion == null ? 'sin alimento' : `${(100 * x.fraccion).toFixed(0)} %`))}
       ${grupo('Costos')}
       ${rubrosDir.map((r) => fila(esc(rubroTxt(r)), (x) => $(de(x, ['directo', 'general de granja'], r)))).join('')}
       ${fila('Costos indirectos (planta)', (x) => $(de(x, ['planta'])))}

@@ -5,6 +5,7 @@ import { normalizar } from './materias.js';
 import { leerCfdi } from './cfdi.js';
 import { autocompletar, exacto } from './buscador.js';
 import { AREAS } from './almacen_comun.js';
+import { opcionesSitio } from './sitios.js';
 import { RUBROS, DESTINOS, FORMAS } from './compras.js';
 
 const radios = (nombre, lista, valor) => lista.map(([v, n]) => `<label><input type="radio" name="${nombre}" value="${v}" ${v === valor ? 'checked' : ''}> ${esc(n)}</label>`).join('');
@@ -35,6 +36,7 @@ export function formularioCompra(zona, ctx, { compra = null, detalle = null, alG
         <label class="d-almacen">Almacén<select name="almacen_id">${opciones(ctx.almacenes.map((a) => [a.id, a.nombre]), c.almacen_id)}</select></label>
         <label class="d-granja">Granja<select name="granja_id">${opciones(ctx.granjas.map((g) => [g.id, g.nombre]), c.granja_id, 'Elige…')}</select></label>
         <label class="d-granja">Área<select name="area">${opciones(AREAS, c.area || '')}</select></label>
+        <label class="d-granja d-sitio">Sitio de cerdos<select name="sitio">${opcionesSitio(c.sitio || '')}</select></label>
         <label class="d-granja d-pollita">Pollita para la parvada<select name="lote_id">${opciones(ctx.parvadas.map((p) => [p.lote_id, `${p.codigo} (${p.granja || ''})`]), c.lote_id, 'No es pollita')}</select></label>
         <label class="ancho2">Contrato<select name="contrato_id">${opciones(ctx.contratos.filter((k) => !k.cerrado || k.id === c.contrato_id).map((k) => [k.id, `${k.proveedor} · ${k.descripcion}`]), c.contrato_id, 'Sin contrato')}</select></label>
       </div>
@@ -156,6 +158,7 @@ export function formularioCompra(zona, ctx, { compra = null, detalle = null, alG
     f.querySelectorAll('.d-almacen').forEach((e) => e.classList.toggle('oculto', d !== 'almacen'));
     f.querySelectorAll('.d-granja').forEach((e) => e.classList.toggle('oculto', d !== 'granja'));
     f.querySelectorAll('.d-pollita').forEach((e) => e.classList.toggle('oculto', d !== 'granja' || f.area.value !== 'aves' || !ctx.parvadas.length));
+    f.querySelectorAll('.d-sitio').forEach((e) => e.classList.toggle('oculto', d !== 'granja' || f.area.value !== 'cerdos'));
     f.querySelectorAll('.d-llega').forEach((e) => e.classList.toggle('oculto', d === 'almacen'));
     f.querySelectorAll('.no-almacen').forEach((e) => e.classList.toggle('oculto', d === 'almacen'));
     f.querySelectorAll('.solo-almacen').forEach((e) => e.classList.toggle('oculto', d !== 'almacen'));
@@ -164,6 +167,7 @@ export function formularioCompra(zona, ctx, { compra = null, detalle = null, alG
     f.querySelectorAll('.d-pago').forEach((e) => e.classList.toggle('oculto', !pago || pago === 'credito'));
   };
   pintarFacturas(); visibles(); totales();
+  if (compra?.id && compra.area === 'cerdos' && compra.sitio === undefined) api.sitioDe('compras', compra.id).then((s) => { f.sitio.value = s; }).catch(() => {});
   f.addEventListener('input', (ev) => {
     if (ev.target.name === 'concepto' && destino() === 'almacen') {   // sugiere las piezas por paquete con que se compró antes
       const art = ctx.articulos.find((a) => normalizar(a.nombre) === normalizar(ev.target.value));
@@ -263,6 +267,7 @@ export function formularioCompra(zona, ctx, { compra = null, detalle = null, alG
       const datos = { fecha: f.fecha.value, proveedor_id: prov?.id ?? null, proveedor_nombre: f.proveedor.value, proveedor_rfc: f.proveedor_rfc.value,
         empresa_factura_id: f.empresa_factura_id.value, moneda: f.moneda.value, tipo_cambio: f.tipo_cambio.value, destino: d,
         almacen_id: f.almacen_id.value, granja_id: f.granja_id.value, area: f.area.value, lote_id: d === 'granja' && f.area.value === 'aves' ? f.lote_id.value : '',
+        sitio: d === 'granja' && f.area.value === 'cerdos' ? f.sitio.value : '',
         contrato_id: f.contrato_id.value, forma_pago: !compra && pago === 'contado' ? 'contado' : compra?.forma_pago || 'credito',
         entrega: f.querySelector('[name=entrega]:checked')?.value || 'llego', notas: f.notas.value,
         ret_iva_pct: f.ret_iva_pct.value || 0, ret_isr_pct: f.ret_isr_pct.value || 0, descuento_pct: f.descuento_pct.value || 0 };

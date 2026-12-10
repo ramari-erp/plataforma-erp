@@ -20,6 +20,12 @@ function ok({ data, error }) {
   return data;
 }
 
+// Sitio de cerdos (0050): se fija justo después de guardar, solo si el registro trae el campo `sitio`.
+async function conSitio(tabla, datos, id) {
+  if (id && datos && 'sitio' in datos) ok(await sb.rpc('fijar_sitio_cerdos', { p_tabla: tabla, p_id: id, p_sitio: datos.area === 'cerdos' ? (datos.sitio || null) : null }));
+  return id;
+}
+
 export const api = {
   // Sesión
   async sesion() { return (await sb.auth.getSession()).data.session; },
@@ -101,7 +107,10 @@ export const api = {
     return ok(await sb.from('v_venta_renglones').select('*').eq('venta_id', ventaId).order('id'));
   },
   async guardarVenta(venta, renglones, id = null) {
-    return ok(await sb.rpc('guardar_venta', { p_venta: venta, p_renglones: renglones, p_id: id }));
+    const vid = ok(await sb.rpc('guardar_venta', { p_venta: venta, p_renglones: renglones, p_id: id }));
+    // Cerdo: sitio de cada renglón (sitio 1 / 2 / 3 o general), en el orden en que se mandaron.
+    if (renglones.some((r) => 'sitio' in r)) ok(await sb.rpc('fijar_sitio_venta', { p_venta: vid, p_sitios: renglones.map((r) => r.sitio || '') }));
+    return vid;
   },
   async cuentasBancarias() {
     return ok(await sb.from('cuentas_bancarias').select('id,nombre,tipo,banco,numero,clabe,empresa_factura_id,moneda,activa').order('nombre'));
@@ -257,13 +266,15 @@ export const api = {
   },
   // { fecha, formulaId, kg, ingredientes: [{materia_prima_id, kg_por_tonelada}], extras: [{materia_prima_id, cantidad, unidad, nota}], notas, actualizarFormula }
   async guardarOrden(o) {
-    return ok(await sb.rpc('guardar_orden', {
+    return conSitio('ordenes_produccion', o, ok(await sb.rpc('guardar_orden', {
       p_fecha: o.fecha, p_formula_id: o.formulaId, p_kg: o.kg,
       p_ingredientes: o.ingredientes, p_extras: o.extras, p_notas: o.notas,
       p_actualizar_formula: !!o.actualizarFormula, p_orden_id: o.ordenId ?? null,
       p_granja_id: o.granjaId ?? null, p_area: o.area || null, p_kg_reales: o.kgReales ?? null,
-    }));
+    })));
   },
+  async sitioDe(tabla, id) { const r = ok(await sb.from(tabla).select('sitio').eq('id', id).maybeSingle()); return r?.sitio || ''; },
+  async sitiosVenta(venta) { return ok(await sb.from('venta_renglones').select('id,sitio').eq('venta_id', venta).order('id')).map((r) => r.sitio || ''); },
   async ordenes({ desde, hasta, granja, area, pendientesPesada, pesadaConjunta } = {}) {
     let q = sb.from('v_ordenes').select('*').order('fecha', { ascending: false }).order('id', { ascending: false }).limit(500);
     if (desde) q = q.gte('fecha', desde);
@@ -363,7 +374,9 @@ export const api = {
     return ok(await q);
   },
   async renglonesPedidoAlm(id) { return ok(await sb.from('v_pedido_alm_renglones').select('*').eq('pedido_id', id).order('id')); },
-  async guardarPedidoAlm(pedido, renglones, id = null) { return ok(await sb.rpc('guardar_pedido_alm', { p_pedido: pedido, p_renglones: renglones, p_id: id })); },
+  async guardarPedidoAlm(pedido, renglones, id = null) {
+    return conSitio('pedidos_alm', pedido, ok(await sb.rpc('guardar_pedido_alm', { p_pedido: pedido, p_renglones: renglones, p_id: id })));
+  },
   async surtirPedidoAlm(id, renglones, nota) { return ok(await sb.rpc('surtir_pedido_alm', { p_id: id, p_renglones: renglones, p_nota: nota || null })); },
   async recibirPedidoAlm(id, completo, nota) { return ok(await sb.rpc('recibir_pedido_alm', { p_id: id, p_completo: completo, p_nota: nota || null })); },
   async cancelarPedidoAlm(id, motivo) { return ok(await sb.rpc('cancelar_pedido_alm', { p_id: id, p_motivo: motivo })); },
@@ -384,7 +397,9 @@ export const api = {
     return ok(await q);
   },
   async renglonesSalidaAlm(id) { return ok(await sb.from('salida_alm_renglones').select('id,articulo_id,cantidad,articulos(nombre,unidad)').eq('salida_id', id).order('id')); },
-  async guardarSalidaAlm(salida, renglones, id = null) { return ok(await sb.rpc('guardar_salida_alm', { p_salida: salida, p_renglones: renglones, p_id: id })); },
+  async guardarSalidaAlm(salida, renglones, id = null) {
+    return conSitio('salidas_alm', salida, ok(await sb.rpc('guardar_salida_alm', { p_salida: salida, p_renglones: renglones, p_id: id })));
+  },
   async eliminarDocumentoAlm(tabla, id) { return ok(await sb.from(tabla).delete().eq('id', id)); },
   async corteSugeridoAlm(almacen) { return ok(await sb.from('v_corte_sugerido_alm').select('*').eq('almacen_id', almacen).order('prioridad')); },
   async conteosAlm({ almacen, desde } = {}) {
@@ -529,7 +544,7 @@ export const api = {
   async guardarProveedor(id, cambios) { return ok(await sb.rpc('guardar_proveedor', { p_id: id, p: cambios })); },
   async proveedoresCompras() { return ok(await sb.from('proveedores').select('id,nombre,rfc').eq('activo', true).order('nombre')); },
   async guardarCompra(compra, renglones, facturas, id) {
-    return ok(await sb.rpc('guardar_compra', { p_compra: compra, p_renglones: renglones, p_facturas: facturas ?? null, p_id: id ?? null }));
+    return conSitio('compras', compra, ok(await sb.rpc('guardar_compra', { p_compra: compra, p_renglones: renglones, p_facturas: facturas ?? null, p_id: id ?? null })));
   },
   async eliminarCompra(id) { return ok(await sb.rpc('eliminar_compra', { p_id: id })); },
   async comprasPorLlegar() { return ok(await sb.rpc('compras_por_llegar')); },
@@ -545,7 +560,9 @@ export const api = {
     return ok(await q);
   },
   async aplicacionesEgreso(id) { return ok(await sb.from('egreso_aplicaciones').select('*').eq('egreso_id', id)); },
-  async guardarEgreso(egreso, aplicaciones, id) { return ok(await sb.rpc('guardar_egreso', { p: egreso, p_aplicaciones: aplicaciones || [], p_id: id ?? null })); },
+  async guardarEgreso(egreso, aplicaciones, id) {
+    return conSitio('egresos', egreso, ok(await sb.rpc('guardar_egreso', { p: egreso, p_aplicaciones: aplicaciones || [], p_id: id ?? null })));
+  },
   async eliminarEgreso(id) { return ok(await sb.rpc('eliminar_egreso', { p_id: id })); },
   async fijarComprobantes(id, rutas) { return ok(await sb.rpc('fijar_comprobantes', { p_egreso: id, p_rutas: rutas })); },
   async subirArchivo(bucket, carpeta, archivo) {

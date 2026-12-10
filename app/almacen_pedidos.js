@@ -1,5 +1,6 @@
 // Almacén → Pedidos: la granja pide, almacén surte (listo para recoger) y la granja confirma que lo recibió.
 import { api } from './api.js';
+import { campoSitio, enlazarSitio } from './sitios.js';
 import { esc, fmt, hoy, aviso, cargando, errorEn } from './ui.js';
 import { sesion } from './sesion.js';
 import { listaArticulos, altaArticulo, ESTADOS_PEDIDO, nombreArea, cant, numero, opcionesGranja, opcionesArea } from './almacen_comun.js';
@@ -16,6 +17,7 @@ export function seccionPedidos(zona, ctx) {
         <div class="rejilla">
           <label>Granja<select name="granja" required><option value="">Elige…</option>${opcionesGranja(ctx.granjasPedido, ctx.granjasPedido.length === 1 ? ctx.granjasPedido[0].id : '')}</select></label>
           <label>Para<select name="area">${opcionesArea('')}</select><small class="ayuda">General = se reparte entre las áreas de la granja</small></label>
+          ${campoSitio()}
           <label class="ancho2">Notas<input name="notas" maxlength="300" placeholder="Opcional"></label>
         </div>
         <div class="tabla-scroll"><table class="tabla-captura">
@@ -40,6 +42,7 @@ export function seccionPedidos(zona, ctx) {
   // ---- Nuevo pedido ----
   if (pide) {
     const form = zona.querySelector('#form-pedido');
+    enlazarSitio(form);
     const cuerpo = form.querySelector('#renglones-pedido');
     const fila = () => `<tr><td><input name="articulo" list="${arts.id}" placeholder="Busca por nombre o código" aria-label="Artículo"></td>
       <td class="num"><input type="number" class="celda-num" name="cantidad" min="0" step="any" inputmode="decimal" aria-label="Cantidad"></td>
@@ -75,7 +78,7 @@ export function seccionPedidos(zona, ctx) {
       if (!renglones.length) return aviso('Agrega al menos un artículo.', 'error');
       const boton = form.querySelector('button[type=submit]'); boton.disabled = true;
       try {
-        const id = await api.guardarPedidoAlm({ granja_id: Number(form.granja.value), area: form.area.value, notas: form.notas.value.trim(), fecha: hoy() }, renglones);
+        const id = await api.guardarPedidoAlm({ granja_id: Number(form.granja.value), area: form.area.value, sitio: form.sitio.value, notas: form.notas.value.trim(), fecha: hoy() }, renglones);
         aviso(`Pedido #${id} enviado al almacén.`);
         cuerpo.innerHTML = fila() + fila() + fila(); form.notas.value = '';
         pintar();

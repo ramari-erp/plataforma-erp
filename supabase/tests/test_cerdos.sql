@@ -24,7 +24,6 @@ select guardar_cerdos_semana(jsonb_build_object('granja_id', :palenque, 'fecha',
 select fijar_sitio_formula((select id from formulas where nombre = 'NX CRECIMIENTO'), 'sitio 1');
 \set ON_ERROR_STOP 1
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c4';
-select fijar_desecho_sitio1('cerdo', 'Línea', true);
 -- alimento: 3 t de gestación (sitio 1) y 1 t de crecimiento (sitio 2-3) a Palenque; medicamento 1,000 a cerdos de Palenque → 75 % a sitio 1
 select guardar_orden(p_fecha => '2026-12-05', p_formula_id => (select id from formulas where nombre = 'NX GESTACIÓN'), p_kg => 3000, p_granja_id => :palenque, p_area => 'cerdos') > 0 as orden1;
 select guardar_orden(p_fecha => '2026-12-05', p_formula_id => (select id from formulas where nombre = 'NX CRECIMIENTO'), p_kg => 1000, p_granja_id => :palenque, p_area => 'cerdos') > 0 as orden2;
@@ -35,3 +34,20 @@ select g->>'granja' as granja, g->>'fraccion' as fraccion, g->>'kg_alimento_s1' 
        (select sum((c->>'importe')::numeric) from json_array_elements(g->'costos') c where c->>'rubro' = 'medicamento') as medicamento_s1
 from json_array_elements(costo_sitio1('2026-12-01', '2026-12-31')) g where g->>'granja' = 'Palenque';
 select count(*) as hoja_cerdos from json_array_elements(respaldo_mes('2026-12-01', '2026-12-31')->'Cerdos semanal');
+-- 0050: sitio en los destinos. Medicamento de 600 marcado sitio 2 (no entra) y orden de preiniciador marcada sitio 2.
+select guardar_compra(jsonb_build_object('fecha', '2026-12-09', 'proveedor_nombre', 'P1', 'empresa_factura_id', 1, 'destino', 'granja', 'granja_id', :palenque, 'area', 'cerdos'),
+  jsonb_build_array(jsonb_build_object('producto_nuevo', 'VACUNA ENGORDA', 'cantidad', 1, 'precio', 600, 'rubro', 'medicamento'))) as compra2 \gset
+select fijar_sitio_cerdos('compras', :compra2, 'sitio 2');
+select guardar_orden(p_fecha => '2026-12-06', p_formula_id => (select id from formulas where nombre = 'SMC PREINICIADOR 2-3'), p_kg => 1000, p_granja_id => :palenque, p_area => 'cerdos') as orden3 \gset
+select fijar_sitio_cerdos('ordenes_produccion', :orden3, 'sitio 2');
+-- venta: C2 de sitio 1 (desecho) y C2 sin sitio (aviso)
+insert into ventas (especie, fecha, cliente_id, tipo_pago) values ('cerdo', '2026-12-09', (select id from clientes where nombre = 'CLIENTE CERDOS'), 'efectivo');
+insert into venta_renglones (venta_id, granja_id, calidad, cantidad, kg, precio_kg) values ((select max(id) from ventas), :palenque, 'C2', 1, 100, 10), ((select max(id) from ventas), :palenque, 'C2', 1, 100, 7);
+select fijar_sitio_venta((select max(id) from ventas), '["sitio 1", ""]');
+\set ON_ERROR_STOP 0
+-- ERROR esperado 4: sitio solo en cerdos
+select fijar_sitio_cerdos('ordenes_produccion', (select max(id) from ordenes_produccion where area = 'cerdos'), 'sitio 9');
+\set ON_ERROR_STOP 1
+select g->>'fraccion' as fraccion, g->>'kg_alimento_s1' as kg_s1, g->>'kg_alimento_cerdos' as kg_tot, g->'desecho'->>'importe' as desecho, g->'desecho'->>'sin_sitio' as sin_sitio,
+       (select sum((c->>'importe')::numeric) from json_array_elements(g->'costos') c where c->>'rubro' = 'medicamento') as medicamento_s1
+from json_array_elements(costo_sitio1('2026-12-01', '2026-12-31')) g where g->>'granja' = 'Palenque';
