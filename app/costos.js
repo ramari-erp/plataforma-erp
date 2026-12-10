@@ -7,8 +7,8 @@ import { esc, fmt, cargando, errorEn, hoy } from './ui.js';
 import { graficaBarras, colorSerie } from './graficas.js';
 
 export const ACTIVIDADES = [['aves', 'Aves'], ['cerdos', 'Cerdos'], ['ganado', 'Ganado bovino'], ['borregos', 'Borregos'], ['berries', 'Arándanos'], ['agricultura', 'Agricultura']];
-const TIPOS = [['directo', 'Directo'], ['general de granja', 'General de granja'], ['planta', 'Planta'], ['generales empresa', 'Generales empresa'], ['depreciación', 'Depreciación']];
-const PENDIENTES = 'Nómina, talleres y vehículos se sumarán aquí cuando se capturen en la página.';
+const TIPOS = [['directo', 'Directo'], ['general de granja', 'General de granja'], ['general de actividad', 'General de la actividad'], ['planta', 'Planta'], ['generales empresa', 'Generales empresa'], ['depreciación', 'Depreciación']];
+const PENDIENTES = 'La nómina entra al aplicar cada semana (oficina y taller como generales). Vehículos se sumarán cuando se capturen.';
 const nombreAct = (a) => ACTIVIDADES.find(([k]) => k === a)?.[1] || (a === 'sin repartir' ? 'Sin repartir' : a);
 
 export function pantallaCostos(cont, seccion) {
@@ -79,7 +79,7 @@ const NOMBRE_RUBRO = { 'depreciación de parvada': 'Agotamiento (depreciación d
 const rubroTxt = (r) => NOMBRE_RUBRO[r] || (r ? r.charAt(0).toUpperCase() + r.slice(1) : 'Otros');
 const ordenRubro = (a, b) => { const i = ORDEN_RUBROS.indexOf(a), j = ORDEN_RUBROS.indexOf(b); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j) || a.localeCompare(b); };
 const SECCIONES = [
-  ['Costos directos', ['directo', 'general de granja', 'depreciación'], 'Total costos directos'],
+  ['Costos directos', ['directo', 'general de granja', 'general de actividad', 'depreciación'], 'Total costos directos'],
   ['Costos indirectos', ['planta'], 'Total costos indirectos'],
   ['Gastos de operación', ['generales empresa'], 'Total gastos de operación'],
 ];
@@ -130,10 +130,8 @@ function actividad(z, k, costos, ventas, prod, periodo) {
       : `<p class="vacio margen-arriba">Todavía no hay costos de ${esc(nombreAct(k).toLowerCase())} en este periodo.</p>`}
     ${crianza.length ? `<div class="caja caja-info margen-arriba"><p><b>Inversión en crianza: ${fmt.dinero(sumar(crianza))}</b> en el periodo (${[...new Set(crianza.map((x) => x.rubro))].map((r) => `${esc(rubroTxt(r))} ${fmt.dinero(sumar(crianza.filter((x) => x.rubro === r)))}`).join(', ')}).
       No es costo del mes: se acumula en el costo de la pollita y se deprecia por kg de huevo cuando la parvada pasa a postura.</p></div>` : ''}
-    ${k === 'cerdos' ? '<section id="zona-sitio1" class="margen-arriba"></section>' : ''}
     <p class="nota">${PENDIENTES}</p>
     <aside class="panel-lateral oculto" id="panel-granja" aria-label="Detalle de la granja"></aside>`;
-  if (k === 'cerdos') sitio1(z.querySelector('#zona-sitio1'), periodo);
   const panel = z.querySelector('#panel-granja');
   z.querySelector('#tabla-estado')?.addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-granja]'); if (!b) return;
@@ -168,64 +166,4 @@ async function abrirGranja(panel, k, id, nombre, c, extra, periodo) {
       <td>${esc(m.concepto || '')}<small>${esc(m.detalle || '')}</small></td><td class="num">${fmt.dinero(m.importe)}</td></tr>`).join('')}</tbody></table>`
       : '<p class="vacio">Sin movimientos directos en el periodo.</p>';
   } catch (e) { panel.querySelector('#movs-granja').textContent = e.message; }
-}
-
-// ---------- Cerdos sitio 1: costo por lechón destetado por granja (formato "Costo de Producción") ----------
-async function sitio1(z, periodo) {
-  z.innerHTML = '<p class="nota">Cargando sitio 1…</p>';
-  let datos;
-  try { datos = await api.costoSitio1(periodo.desde, periodo.hasta); } catch (e) { z.innerHTML = `<p class="error-form">${esc(e.message)}</p>`; return; }
-  if (!datos.length) { z.innerHTML = ''; return; }
-  const N = (v) => Number(v || 0);
-  const g = datos.map((d) => {
-    const p = d.produccion || {}, c = d.costos || [];
-    const costo = sumar(c), desecho = N(d.desecho?.importe), neto = costo - desecho;
-    const nac = N(p.nacidos_vivos) + N(p.nacidos_muertos) + N(p.momias);
-    return { ...d, p, c, costo, desecho, neto, nac, dest: N(p.destetados), kgDest: N(p.kg_destetados) };
-  });
-  const num = (v, dec = 0) => (v == null || !isFinite(v) || v === 0 ? '—' : Number(v).toLocaleString('es-MX', { minimumFractionDigits: dec, maximumFractionDigits: dec }));
-  const pct = (a, b) => (b ? `${((100 * a) / b).toFixed(1)} %` : '—');
-  const $ = (v) => (v ? fmt.dinero(v) : '—');
-  const fila = (txt, fx, clase = '') => `<tr class="${clase}"><td>${txt}</td>${g.map((x) => `<td class="num">${fx(x)}</td>`).join('')}</tr>`;
-  const grupo = (t) => `<tr class="fila-grupo"><td colspan="${g.length + 1}">${t}</td></tr>`;
-  const etapas = [...new Set(g.flatMap((x) => (x.alimento || []).map((a) => a.etapa)))].sort();
-  const alim = (x, e, campo) => (x.alimento || []).filter((a) => e == null || a.etapa === e).reduce((s, a) => s + N(a[campo]), 0);
-  const rubrosDir = [...new Set(g.flatMap((x) => x.c.filter((r) => ['directo', 'general de granja'].includes(r.tipo)).map((r) => r.rubro)))].sort(ordenRubro);
-  const de = (x, tipos, rubro) => sumar(x.c.filter((r) => tipos.includes(r.tipo) && (rubro == null || r.rubro === rubro)));
-  const sinDatos = g.filter((x) => !x.p.semanas).map((x) => x.granja);
-  z.innerHTML = `<h3>Sitio 1: costo por lechón destetado</h3>
-    <p class="nota">Costo de maternidad, gestación y reemplazos de cada granja ÷ lechones destetados de los resúmenes semanales (Cerdos → Sitio 1 semanal).
-      En granjas que también tienen destete o engorda, el alimento se separa por la fórmula y lo demás en proporción a los kg de alimento de cada sitio.</p>
-    ${sinDatos.length ? `<div class="caja caja-alerta"><p>Sin semanas capturadas en el periodo: <b>${sinDatos.map(esc).join(', ')}</b>. Sin lechones destetados no se puede sacar el costo por lechón.</p></div>` : ''}
-    <div class="tabla-scroll margen-arriba"><table class="tabla-estado" id="tabla-sitio1"><thead><tr><th>Concepto</th>${g.map((x) => `<th class="num">${esc(x.granja)}</th>`).join('')}</tr></thead><tbody>
-      ${grupo('Productividad')}
-      ${fila('Semanas capturadas', (x) => num(x.p.semanas))}
-      ${fila('Inventario de hembras (promedio)', (x) => num(x.p.hembras))}
-      ${fila('Partos', (x) => num(x.p.partos))}
-      ${fila('Total nacidos', (x) => num(x.nac))}
-      ${fila('Nacidos vivos', (x) => num(x.p.nacidos_vivos))}
-      ${fila('Nacidos vivos por parto', (x) => num(N(x.p.partos) && N(x.p.nacidos_vivos) / N(x.p.partos), 1))}
-      ${fila('% nacidos muertos', (x) => pct(N(x.p.nacidos_muertos), x.nac))}
-      ${fila('% momias', (x) => pct(N(x.p.momias), x.nac))}
-      ${fila('Mortalidad predestete', (x) => pct(N(x.p.muertes_lactancia), N(x.p.nacidos_vivos)))}
-      ${fila('<b>Lechones destetados</b>', (x) => `<b>${num(x.dest)}</b>`)}
-      ${fila('Peso promedio al destete', (x) => (x.dest && x.kgDest ? `${(x.kgDest / x.dest).toFixed(2)} kg` : '—'))}
-      ${fila('Edad al destete', (x) => (x.p.edad_destete ? `${x.p.edad_destete} días` : '—'))}
-      ${fila('Lechones destetados por hembra (periodo)', (x) => num(N(x.p.hembras) && x.dest / N(x.p.hembras), 2))}
-      ${grupo('Alimento de sitio 1')}
-      ${etapas.map((e) => fila(`${esc(e)} (kg)`, (x) => num(alim(x, e, 'kg')))).join('')}
-      ${fila('Total kg de alimento', (x) => num(N(x.kg_alimento_s1)), 'fila-subtotal')}
-      ${fila('Kg de alimento por lechón destetado', (x) => num(x.dest && N(x.kg_alimento_s1) / x.dest, 1))}
-      ${fila('Parte de los costos de cerdos que es sitio 1', (x) => (x.fraccion == null ? 'sin alimento' : `${(100 * x.fraccion).toFixed(0)} %`))}
-      ${grupo('Costos')}
-      ${rubrosDir.map((r) => fila(esc(rubroTxt(r)), (x) => $(de(x, ['directo', 'general de granja'], r)))).join('')}
-      ${fila('Costos indirectos (planta)', (x) => $(de(x, ['planta'])))}
-      ${fila('Gastos de operación', (x) => $(de(x, ['generales empresa'])))}
-      ${fila('<b>Costo total sitio 1</b>', (x) => `<b>${$(x.costo)}</b>`, 'fila-subtotal')}
-      ${fila('Menos ventas de desecho', (x) => (x.desecho ? `−${fmt.dinero(x.desecho)}` : '—'))}
-      ${fila('<b>Costo neto</b>', (x) => `<b>${$(x.neto)}</b>`, 'fila-total')}
-      ${fila('<b>$ por lechón destetado</b>', (x) => `<b>${x.dest ? fmt.dinero(x.neto / x.dest) : '—'}</b>`, 'fila-subtotal')}
-      ${fila('$ por kg destetado', (x) => (x.kgDest ? fmt.dinero(x.neto / x.kgDest) : '—'))}
-      ${fila('Alimento por lechón destetado', (x) => (x.dest ? fmt.dinero(de(x, ['directo'], 'alimento') / x.dest) : '—'))}
-    </tbody></table></div>`;
 }

@@ -371,4 +371,43 @@ input.sin-elegir { border-color: var(--alerta); box-shadow: 0 0 0 1px var(--aler
 .tabla-movs { width: 100%; border-collapse: collapse; font-size: .85rem; }
 .tabla-movs td { padding: 6px 4px; border-bottom: 1px solid var(--borde); vertical-align: top; }
 .tabla-movs small { display: block; color: var(--texto-suave); }
-@media (max-width: 480px) { .rejilla-numeros { grid-template-columns: repeat(2, minmax(0, 1fr)); } .rejilla-numeros .ancho2 { grid-column: 1 / -1; } }
+
+/* Nómina */
+.nomina-cabeza { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.nomina-cabeza h2 { margin: 0; }
+.nomina-global { max-width: 260px; }
+.nomina-global input { width: 100px; }
+.acciones-nomina { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.tabla-nomina { font-size: .82rem; }
+.tabla-nomina th, .tabla-nomina td { padding: 4px 6px; white-space: nowrap; }
+.tabla-nomina td:nth-child(2), .tabla-nomina th:nth-child(2) { position: sticky; left: 0; background: var(--superficie); z-index: 1; white-space: normal; min-width: 170px; }
+.tabla-nomina .celda-num { width: 68px; }
+.tabla-nomina .celda-texto { width: 130px; }
+.nomina-nombre small, #tabla-empleados small, #tabla-prestamos small { display: block; color: var(--texto-suave); font-size: .75rem; }
+.fila-error td { background: var(--peligro-suave); }
+.campo-error { outline: 2px solid var(--peligro); }
+.fila-baja td { color: var(--texto-suave); text-decoration: line-through; }
+#zona-impresion { display: none; }
+@media print {
+  body.imprimiendo > *:not(#zona-impresion) { display: none !important; }
+  body.imprimiendo #zona-impresion { display: block; }
+  .sobres { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; }
+  .sobre { border: 1px dashed #000; padding: 4mm; break-inside: avoid; font-size: 10pt; }
+  .sobre p { margin: 0 0 2px; }
+  .sobre-titulo { font-size: 8pt; }
+  .sobre-nombre { font-weight: 700; font-size: 11pt; }
+  .sobre table { width: 100%; border-collapse: collapse; margin: 4px 0; }
+  .sobre td { padding: 1px 0; }
+  .sobre .num { text-align: right; }
+  .sobre-neto td { border-top: 1px solid #000; }
+  .sobre-efectivo td { font-weight: 700; font-size: 12pt; border-top: 2px solid #000; }
+  .sobre-firma { margin-top: 8mm !important; }
+  .firmas-grupo { break-after: page; }
+  .firmas-grupo h2 { font-size: 12pt; }
+  .firmas table { width: 100%; border-collapse: collapse; font-size: 9pt; }
+  .firmas th, .firmas td { border: 1px solid #000; padding: 3px 4px; }
+  .firmas .num { text-align: right; }
+  .firma-linea { width: 35%; height: 9mm; }
+}
+.tabla-nomina .fila-grupo td:nth-child(2) { background: var(--fondo); }
+@media print { body.imprimiendo { background: #fff; } }

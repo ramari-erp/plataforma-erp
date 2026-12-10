@@ -41,7 +41,7 @@ const S = __dirname, R = path.resolve(__dirname, '../..'), OUT = process.env.SAL
     await pg.goto('http://local/#/planta/existencias'); await pg.waitForSelector('#seccion table');
     await pg.goto('http://local/#/usuarios'); await pg.waitForSelector('#lista-usuarios table');
     await pg.click('[data-editar="0"]');
-    await pg.goto('http://local/#/ganado'); await pg.waitForSelector('.caja-info');
+    await pg.goto('http://local/#/cerdos'); await pg.waitForSelector('.caja-info');
     const ancho = await pg.evaluate(() => document.documentElement.scrollWidth);
     console.log(nombre, 'scroll horizontal:', ancho > vp.width ? `SÍ (${ancho})` : 'no', 'errores:', errores);
     await pg.close();

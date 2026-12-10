@@ -170,17 +170,23 @@ Todo en español: tablas, columnas, interfaz y mensajes.
   planta (compras destino planta; por kg de alimento de v_ordenes), generales empresa (compras generales + egresos sin granja con rubro; por %
   de ventas), depreciación (depreciacion_aves), 'inversión en crianza' (área aves de granja de crianza mientras hay parvada en crianza: NO es
   costo, se muestra aparte), 'sin repartir'. `ventas_actividades()` (actividad_venta por especie; gallina = aves) y `produccion_actividades()`
-  (kg y piezas de huevo). Nómina, talleres y vehículos: sumarlos aquí como nuevas fuentes cuando existan.
+  (kg y piezas de huevo). Nómina entra desde 0052; vehículos: sumarlo como nueva fuente cuando exista.
   Por granja (0048): `costos_detalle()` = lo mismo con granja_id (planta por kg de alimento de cada granja+área; generales empresa por ventas de
   cada granja+actividad); `costos_actividades()` = su suma. `produccion_granjas()`. Pantalla: estado de costos con columna por granja (directos,
   indirectos, gastos de operación, como los formatos COSTO_HUEVO/COSTOS_CERDOS) y panel lateral por granja con sus movimientos (entradas_granja).
-- Cerdos sitio 1 (0049, cerdos.js; permiso 'cerdos'): `cerdos_semana` (granja + fecha de cierre: hembras, servicios, partos, nacidos vivos/muertos,
-  momias, muertes en lactancia, destetados, kg destetados, edad, hembras de desecho) con `guardar_cerdos_semana()` (corrige si ya existe; peso
-  promedio al destete 2–15 kg). `formulas.sitio_cerdos` ('sitio 1' = gestación, lactancia, reemplazos, preiniciador/churro; 'sitio 2-3' el resto;
-  `fijar_sitio_formula()` admin) y `calidades_venta.desecho_sitio1` (`fijar_desecho_sitio1()` admin; esas ventas se RESTAN al costo).
-  `costo_sitio1(desde, hasta)` json por granja de `granjas_sitio1()`: alimento de sitio 1 por la fórmula de cada orden; lo demás de cerdos de la granja
-  (costos_detalle) × fracción de kg de alimento de sitio 1 (sin alimento: 1 si solo hay casetas de sitio 1). Costos → Cerdos muestra el formato
-  "Costo de Producción" (productividad, alimento por etapa, costos, $ por lechón destetado y por kg). Libreta por banda: pendiente (fase 3).
+  Oficina y taller (0051, `area_productiva`): en costos son 'generales empresa' (rubro "x · oficina"). Tipo 'general de actividad' = nómina de una
+  actividad sin granja; aves se reparte por kg de huevo de cada granja.
+- Cerdos: lo de sitio 1 (0049) se quitó en 0050; el trabajo de "sitio 1/2/3 en destinos" quedó en la rama `sitio-cerdos` (sin aplicar).
+- Nómina (0052; nomina.js, nomina_semana.js, nomina_calculo.js; permiso 'nomina'): `grupos_nomina` (las hojas del Excel de RH: destino granja
+  [+área] | actividad [área, se reparte] | planta | general, `etiqueta` = distintivo en costos como "nómina · mezcal", tarifas propias de domingo/
+  cargada/encerrada), `empleados` (número único, sueldo semanal, destino propio opcional, `fiscal_modo` global|pct|monto|nada, infonavit),
+  `prestamos_nomina` (abonos = los de nóminas aplicadas, FIFO en `v_prestamos_nomina`), `nomina_config` (% fiscal global, tarifas, billetes).
+  `crear_nomina(lunes)` copia empleados activos (sueldo, tarifas, infonavit, abono sugerido) y también agrega los que falten; `guardar_nomina()`
+  (borrador; abono ≤ saldo) recalcula con `nomina_calcular()` = misma fórmula que app/nomina_calculo.js (percepciones, faltas × diario, neto,
+  tarjeta, efectivo en pesos cerrados, costo = percepciones − faltas). `aplicar_nomina()` (sin efectivo negativo) → entra a `v_nomina_costos`
+  (costos_detalle, y costo_crianza si es aves de la granja de crianza); `reabrir_nomina()` solo admin. Excel (5 hojas: nómina, resumen, sobres con
+  billetes, tarjeta, préstamos) e impresión de sobres y lista de firmas (#zona-impresion + @media print). Arranque: `scripts/generar_nomina_inicial.py
+  NOMINA.xlsx salida.sql` (fuera del repo: trae sueldos). La tabla `empleados` vieja de 0001 (vacía) se reemplazó.
 - Almacenes de planta (`grupos_almacen`): Sorgo (zona roja 4,800 t + 10 t tolvas) y Maíz (zona amarilla 1,350 t + 10 t) separados (0023).
 - Materias primas nuevas: `crear_materia_prima()` (capturista de planta) las deja `revisada = false`; el
   administrador las revisa en Planta → Materias primas. Duplicados por `nombre_normalizado()` (sin acentos).
