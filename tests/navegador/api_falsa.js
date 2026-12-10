@@ -172,6 +172,16 @@ export const api = {
   async guardarSalidaAlm(s, r, id) { window.__salida = { s, r, id }; return 3; },
   async eliminarDocumentoAlm(t, id) { window.__eliminado = { t, id }; },
   async actualizarInventarioAlm(a, fe, r) { window.__actualizarInv = { a, fe, r }; return r.length; },
+  async costosActividades(desde) { window.__costosDesde = desde; return [
+    { actividad: 'aves', tipo: 'directo', rubro: 'alimento', importe: 820000 }, { actividad: 'aves', tipo: 'directo', rubro: 'empaque', importe: 64000 },
+    { actividad: 'aves', tipo: 'general de granja', rubro: 'luz', importe: 12000 }, { actividad: 'aves', tipo: 'generales empresa', rubro: 'otros', importe: 30000 },
+    { actividad: 'aves', tipo: 'depreciación', rubro: 'depreciación de parvada', importe: 145000 }, { actividad: 'aves', tipo: 'planta', rubro: 'mantenimiento', importe: 9000 },
+    { actividad: 'aves', tipo: 'inversión en crianza', rubro: 'alimento', importe: 210000 },
+    { actividad: 'cerdos', tipo: 'directo', rubro: 'alimento', importe: 1250000 }, { actividad: 'cerdos', tipo: 'generales empresa', rubro: 'otros', importe: 40000 },
+    { actividad: 'berries', tipo: 'directo', rubro: 'otros', importe: 50000 }, { actividad: 'sin repartir', tipo: 'planta', rubro: 'otros', importe: 1000 }]; },
+  async ventasActividades() { return [{ actividad: 'aves', granja_id: 7, ingresos: 1500000 }, { actividad: 'cerdos', granja_id: 3, ingresos: 1100000 },
+    { actividad: 'berries', granja_id: 9, ingresos: 300000 }, { actividad: 'otros', granja_id: null, ingresos: 5000 }]; },
+  async produccionActividades() { return [{ actividad: 'aves', unidad: 'kg de huevo', cantidad: 371158 }, { actividad: 'aves', unidad: 'piezas de huevo', cantidad: 5923744 }]; },
   async respaldoMes(desde, hasta) { window.__respaldo = { desde, hasta };
     return { Ventas: [{ id: 10, fecha: '2026-11-03', cliente: 'SUREXPORT', total: 152340.5, moneda: 'USD', facturas: ['SX-1', 'SX-2'] }], Compras: [],
       'Aves diario': [{ fecha: '2026-11-03', granja: 'Paraíso', huevo_linea: 25000, huevo_jumbo: 305 }], 'Almacén movimientos': [{ fecha: '2026-11-04', articulo: 'ZYTRA 1LT', cantidad: -5 }] }; },

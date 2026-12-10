@@ -352,3 +352,5 @@ input.sin-elegir { border-color: var(--alerta); box-shadow: 0 0 0 1px var(--aler
 .celda-rfc { width: 11em; }
 /* Huevo: cajas, conos y resto; en celular cada calidad ocupa el renglón para que se lean los tres campos */
 @media (max-width: 480px) { .campos-dia label:has(.cajas-conos.tres) { grid-column: 1 / -1; } .campos-bodega { grid-template-columns: 1fr; } }
+.col-barra { width: 140px; }
+.barra-rubro { display: block; height: 10px; border-radius: 0 4px 4px 0; background: var(--serie-1); }

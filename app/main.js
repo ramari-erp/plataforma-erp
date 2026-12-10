@@ -9,6 +9,7 @@ import { pantallaVentas } from './ventas.js';
 import { pantallaAlmacen } from './almacen.js';
 import { pantallaAves } from './aves.js';
 import { pantallaRespaldos } from './respaldos.js';
+import { pantallaCostos } from './costos.js';
 import { pantallaCompras } from './compras.js';
 import { sesion } from './sesion.js';
 
@@ -27,6 +28,7 @@ const MODULOS = [
   { codigo: 'berries',  nombre: 'Berries',             fase: 6, contenido: 'Kg producidos, clientes, precios y calidades.' },
   { codigo: 'gastos',   nombre: 'Gastos',              fase: 7, contenido: 'Gastos diarios y semanales por concepto: nutrición, herramienta, ferretería…' },
   { codigo: 'nomina',   nombre: 'Nómina y empleados',  fase: 7, contenido: 'Nómina semanal por área y empleados por granja.' },
+  { codigo: 'costos',   nombre: 'Costos',              listo: true },
   { codigo: 'reportes', nombre: 'Reportes',            fase: 8, contenido: 'Reportes semanales: alimento consumido, ventas y gastos por área y granja.' },
   { codigo: 'respaldos', nombre: 'Respaldos',          listo: true },
   { codigo: 'usuarios', nombre: 'Usuarios',            listo: true, soloAdmin: true },
@@ -136,6 +138,7 @@ function navegar() {
   else if (mod.codigo === 'almacen') limpiarPantalla = pantallaAlmacen(cont, seccion);
   else if (mod.codigo === 'compras') limpiarPantalla = pantallaCompras(cont, seccion);
   else if (mod.codigo === 'respaldos') limpiarPantalla = pantallaRespaldos(cont);
+  else if (mod.codigo === 'costos') limpiarPantalla = pantallaCostos(cont, seccion);
   else if (mod.codigo === 'aves') limpiarPantalla = pantallaAves(cont, (seccion || '').split('?')[0]);
   else {
     cont.innerHTML = `

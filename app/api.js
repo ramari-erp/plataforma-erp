@@ -498,6 +498,9 @@ export const api = {
     }
   },
   async corregirProductoCompra(id, cambios) { return ok(await sb.rpc('corregir_producto_compra', { p_id: id, p: cambios })); },
+  async costosActividades(desde, hasta) { return ok(await sb.rpc('costos_actividades', { p_desde: desde, p_hasta: hasta })); },
+  async ventasActividades(desde, hasta) { return ok(await sb.rpc('ventas_actividades', { p_desde: desde, p_hasta: hasta })); },
+  async produccionActividades(desde, hasta) { return ok(await sb.rpc('produccion_actividades', { p_desde: desde, p_hasta: hasta })); },
   async respaldoMes(desde, hasta) { return ok(await sb.rpc('respaldo_mes', { p_desde: desde, p_hasta: hasta })); },
   async registrarRespaldo(mes) { return ok(await sb.rpc('registrar_respaldo', { p_mes: mes })); },
   async respaldoPendiente() { return ok(await sb.rpc('respaldo_pendiente')); },

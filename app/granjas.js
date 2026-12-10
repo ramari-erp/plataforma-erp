@@ -3,7 +3,7 @@ import { api } from './api.js';
 import { esc, fmt, hoy, cargando, errorEn } from './ui.js';
 import { sesion } from './sesion.js';
 
-const AREAS = { cerdos: 'Cerdos', aves: 'Aves', ganado: 'Ganado', borregos: 'Borregos', berries: 'Berries' };
+const AREAS = { cerdos: 'Cerdos', aves: 'Aves', ganado: 'Ganado', borregos: 'Borregos', berries: 'Berries', agricultura: 'Agricultura' };
 const n0 = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 0 });
 
 export function pantallaGranjas(cont, granjaElegida) {

@@ -164,6 +164,13 @@ Todo en español: tablas, columnas, interfaz y mensajes.
   cobranza, compras, pagos, bancos, aves, almacén, planta, catálogos; json para conservar el orden de columnas); app/xlsx.js escribe el .xlsx
   sin librerías (ZIP sin compresión). `registrar_respaldo(mes)` / `respaldo_pendiente()` = aviso en Inicio si falta el mes pasado.
   Al agregar un módulo con datos, agregar su hoja en respaldo_mes.
+- Costos (0047, costos.js; permiso 'costos'): actividades aves, cerdos, ganado (bovino), borregos, berries (arándanos), agricultura
+  (`area_productiva` + 'agricultura'). `costos_actividades(desde, hasta)` → (actividad, tipo, rubro, importe): tipo directo (entradas_granja con
+  área), general de granja (sin área; se reparte por ventas de cada actividad en esa granja, si no vendió por partes iguales entre sus áreas),
+  planta (compras destino planta; por kg de alimento de v_ordenes), generales empresa (compras generales + egresos sin granja con rubro; por %
+  de ventas), depreciación (depreciacion_aves), 'inversión en crianza' (área aves de granja de crianza mientras hay parvada en crianza: NO es
+  costo, se muestra aparte), 'sin repartir'. `ventas_actividades()` (actividad_venta por especie; gallina = aves) y `produccion_actividades()`
+  (kg y piezas de huevo). Nómina, talleres y vehículos: sumarlos aquí como nuevas fuentes cuando existan.
 - Almacenes de planta (`grupos_almacen`): Sorgo (zona roja 4,800 t + 10 t tolvas) y Maíz (zona amarilla 1,350 t + 10 t) separados (0023).
 - Materias primas nuevas: `crear_materia_prima()` (capturista de planta) las deja `revisada = false`; el
   administrador las revisa en Planta → Materias primas. Duplicados por `nombre_normalizado()` (sin acentos).

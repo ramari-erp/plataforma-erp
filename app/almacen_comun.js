@@ -4,7 +4,7 @@ import { esc, aviso } from './ui.js';
 import { sesion } from './sesion.js';
 import { normalizar } from './materias.js';
 
-export const AREAS = [['', 'General de la granja'], ['aves', 'Aves'], ['cerdos', 'Cerdos'], ['ganado', 'Ganado'], ['borregos', 'Borregos'], ['berries', 'Berries']];
+export const AREAS = [['', 'General de la granja'], ['aves', 'Aves'], ['cerdos', 'Cerdos'], ['ganado', 'Ganado'], ['borregos', 'Borregos'], ['berries', 'Berries'], ['agricultura', 'Agricultura']];
 export const nombreArea = (a) => (AREAS.find(([v]) => v === (a || ''))?.[1] || a);
 export const CATEGORIAS = ['medicamento', 'vacuna', 'material veterinario', 'limpieza y desinfección', 'ferretería', 'eléctrico', 'refacción',
   'herramienta', 'equipo de protección', 'uniforme', 'papelería', 'empaque', 'combustible y lubricante', 'otro'];
