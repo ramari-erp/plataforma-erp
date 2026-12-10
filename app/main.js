@@ -11,6 +11,7 @@ import { pantallaAves } from './aves.js';
 import { pantallaRespaldos } from './respaldos.js';
 import { pantallaCostos } from './costos.js';
 import { pantallaCompras } from './compras.js';
+import { pantallaCerdos } from './cerdos.js';
 import { sesion } from './sesion.js';
 
 // Todos los módulos del plan. `listo` = ya construido; los demás muestran qué vendrá.
@@ -20,7 +21,7 @@ const MODULOS = [
   { codigo: 'granjas',  nombre: 'Granjas',             listo: true },
   { codigo: 'ventas',   nombre: 'Ventas',              listo: true },
   { codigo: 'compras',  nombre: 'Compras y pagos',     listo: true },
-  { codigo: 'cerdos',   nombre: 'Cerdos',              fase: 3, contenido: 'Resumen del año, sitio 1, sitio 2, sitio 3, reemplazos y gestaciones; inventario por caseta, tolvas y ventas.' },
+  { codigo: 'cerdos',   nombre: 'Cerdos',              listo: true },
   { codigo: 'aves',     nombre: 'Aves',                listo: true },
   { codigo: 'almacen',  nombre: 'Almacén',             listo: true },
   { codigo: 'ganado',   nombre: 'Ganado',              fase: 6, contenido: 'Registro y comercial: kg producidos, inventarios y vientres.' },
@@ -138,6 +139,7 @@ function navegar() {
   else if (mod.codigo === 'almacen') limpiarPantalla = pantallaAlmacen(cont, seccion);
   else if (mod.codigo === 'compras') limpiarPantalla = pantallaCompras(cont, seccion);
   else if (mod.codigo === 'respaldos') limpiarPantalla = pantallaRespaldos(cont);
+  else if (mod.codigo === 'cerdos') limpiarPantalla = pantallaCerdos(cont, seccion);
   else if (mod.codigo === 'costos') limpiarPantalla = pantallaCostos(cont, seccion);
   else if (mod.codigo === 'aves') limpiarPantalla = pantallaAves(cont, (seccion || '').split('?')[0]);
   else {

@@ -174,6 +174,13 @@ Todo en español: tablas, columnas, interfaz y mensajes.
   Por granja (0048): `costos_detalle()` = lo mismo con granja_id (planta por kg de alimento de cada granja+área; generales empresa por ventas de
   cada granja+actividad); `costos_actividades()` = su suma. `produccion_granjas()`. Pantalla: estado de costos con columna por granja (directos,
   indirectos, gastos de operación, como los formatos COSTO_HUEVO/COSTOS_CERDOS) y panel lateral por granja con sus movimientos (entradas_granja).
+- Cerdos sitio 1 (0049, cerdos.js; permiso 'cerdos'): `cerdos_semana` (granja + fecha de cierre: hembras, servicios, partos, nacidos vivos/muertos,
+  momias, muertes en lactancia, destetados, kg destetados, edad, hembras de desecho) con `guardar_cerdos_semana()` (corrige si ya existe; peso
+  promedio al destete 2–15 kg). `formulas.sitio_cerdos` ('sitio 1' = gestación, lactancia, reemplazos, preiniciador/churro; 'sitio 2-3' el resto;
+  `fijar_sitio_formula()` admin) y `calidades_venta.desecho_sitio1` (`fijar_desecho_sitio1()` admin; esas ventas se RESTAN al costo).
+  `costo_sitio1(desde, hasta)` json por granja de `granjas_sitio1()`: alimento de sitio 1 por la fórmula de cada orden; lo demás de cerdos de la granja
+  (costos_detalle) × fracción de kg de alimento de sitio 1 (sin alimento: 1 si solo hay casetas de sitio 1). Costos → Cerdos muestra el formato
+  "Costo de Producción" (productividad, alimento por etapa, costos, $ por lechón destetado y por kg). Libreta por banda: pendiente (fase 3).
 - Almacenes de planta (`grupos_almacen`): Sorgo (zona roja 4,800 t + 10 t tolvas) y Maíz (zona amarilla 1,350 t + 10 t) separados (0023).
 - Materias primas nuevas: `crear_materia_prima()` (capturista de planta) las deja `revisada = false`; el
   administrador las revisa en Planta → Materias primas. Duplicados por `nombre_normalizado()` (sin acentos).
