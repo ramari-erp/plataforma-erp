@@ -84,10 +84,14 @@ function formularioPago(zona, ctx, previo, alGuardar) {
   const f = zona.querySelector('form'), za = f.querySelector('#aplicar-a');
   let pendientes = [];
   const familia = ctx.categorias.find((c) => c.nombre === 'Familia');
-  const leerAplic = () => [...za.querySelectorAll('[data-aplicar]')].map((i) => ({ ...JSON.parse(i.dataset.aplicar), monto: Number(i.value || 0) })).filter((a) => a.monto > 0);
+  const leerAplic = () => [...za.querySelectorAll('[data-aplicar]')].map((i) => {
+    const d = i.closest('tr').querySelector('[name=descuento]');
+    return { ...JSON.parse(i.dataset.aplicar), monto: Number(i.value || 0), ...(d ? { descuento: Number(d.value || 0) } : {}) };
+  }).filter((a) => a.monto > 0);
   const resumen = () => {
     const apl = leerAplic().reduce((s, a) => s + a.monto, 0), monto = Number(f.monto.value || 0);
-    f.querySelector('#resumen-pago').innerHTML = monto ? `Aplicado a compras: ${fmt.dinero(apl)}${monto - apl > 0.005 ? ` · <b>${fmt.dinero(monto - apl)} como gasto</b> (necesita categoría)` : ''}${apl > monto + 0.005 ? ' · <span class="dif-menos">lo aplicado es más que el pago</span>' : ''}` : '';
+    const desc = leerAplic().reduce((s, a) => s + (a.descuento || 0), 0);
+    f.querySelector('#resumen-pago').innerHTML = monto ? `Aplicado a compras: ${fmt.dinero(apl)}${desc ? ` · descuento por pronto pago ${fmt.dinero(desc)}` : ''}${monto - apl > 0.005 ? ` · <b>${fmt.dinero(monto - apl)} como gasto</b> (necesita categoría)` : ''}${apl > monto + 0.005 ? ' · <span class="dif-menos">lo aplicado es más que el pago</span>' : ''}` : '';
     f.querySelector('#gasto-suelto').classList.toggle('apagado', monto > 0 && monto - apl <= 0.005);
     f.querySelectorAll('.d-familia').forEach((x) => x.classList.toggle('oculto', String(f.categoria_egreso_id.value) !== String(familia?.id)));
   };
@@ -98,7 +102,7 @@ function formularioPago(zona, ctx, previo, alGuardar) {
     const [compras, llegadas] = await Promise.all([api.comprasPorPagar(), api.llegadasPorPagar()]);
     // Al editar, lo que este mismo pago ya tenía aplicado vuelve a estar disponible
     const yaAplicado = previo?.aplicaciones || [];
-    const previa = (k, id) => yaAplicado.find((a) => Number(a[k]) === id)?.monto || 0;
+    const previa = (k, id) => { const a = yaAplicado.find((x) => Number(x[k]) === id); return a ? Number(a.monto || 0) + Number(a.descuento || 0) : 0; };
     pendientes = [
       ...compras.filter((c) => c.proveedor_id === prov.id).map((c) => ({ k: 'compra_id', id: c.id, texto: `Compra #${c.id} · ${fmt.fecha(c.fecha)} · ${c.conceptos || ''}${c.facturas ? ` · Factura ${c.facturas}` : ''}`,
         saldo: Number(c.saldo) + previa('compra_id', c.id), moneda: c.moneda, dias: c.dias_sin_pagar })),
@@ -112,10 +116,14 @@ function formularioPago(zona, ctx, previo, alGuardar) {
       const k = a.compra_id ? 'compra_id' : a.llegada_id ? 'llegada_id' : 'contrato_id';
       if (!pendientes.some((p) => p.k === k && p.id === Number(a[k]))) pendientes.push({ k, id: Number(a[k]), texto: `${k === 'compra_id' ? 'Compra' : k === 'llegada_id' ? 'Materia prima' : 'Contrato'} #${a[k]}`, saldo: Number(a.monto), moneda: '' });
     });
-    za.innerHTML = pendientes.length ? `<h3>Se aplica a</h3><p class="nota">Se puede pagar en parcialidades: escribe solo lo que se abona ahora; el resto queda como saldo y se abona después.</p><div class="tabla-scroll"><table class="tabla-captura" id="tabla-aplicar"><thead><tr><th>Qué se le debe</th><th class="num">Debe</th><th>Días</th><th class="num">Aplicar</th></tr></thead>
+    za.innerHTML = pendientes.length ? `<h3>Se aplica a</h3><p class="nota">Se puede pagar en parcialidades: escribe solo lo que se abona ahora; el resto queda como saldo y se abona después.</p>
+      <div class="rejilla"><label>Descuento por pronto pago %<input type="number" name="desc_pago_pct" min="0" max="99" step="any" placeholder="0"></label>
+        <p class="nota ancho2">Si la factura viene completa y te descuentan por pagar antes, escribe el %: en "Pagar todo" cada compra se liquida pagando menos y el resto queda como descuento.</p></div>
+      <div class="tabla-scroll"><table class="tabla-captura" id="tabla-aplicar"><thead><tr><th>Qué se le debe</th><th class="num">Debe</th><th>Días</th><th class="num">Aplicar</th><th class="num">Descuento</th></tr></thead>
       <tbody>${pendientes.map((p) => { const v = aplicPrevias.find((a) => Number(a[p.k]) === p.id)?.monto;
         return `<tr><td>${esc(p.texto)}</td><td class="num">${dinero(p.saldo, p.moneda)}</td><td>${diasSinPagar(p.dias)}</td>
-        <td class="num"><input type="number" class="celda-num" step="0.01" min="0" max="${p.saldo}" data-aplicar='${JSON.stringify({ [p.k]: p.id, saldo: p.saldo })}' value="${v || ''}" aria-label="Aplicar a ${esc(p.texto)}"></td></tr>`; }).join('')}</tbody></table></div>
+        <td class="num"><input type="number" class="celda-num" step="0.01" min="0" max="${p.saldo}" data-aplicar='${JSON.stringify({ [p.k]: p.id, saldo: p.saldo })}' value="${v || ''}" aria-label="Aplicar a ${esc(p.texto)}"></td>
+        <td class="num">${p.k === 'compra_id' ? `<input type="number" class="celda-num" step="0.01" min="0" name="descuento" value="${Number(aplicPrevias.find((a) => Number(a[p.k]) === p.id)?.descuento) || ''}" aria-label="Descuento a ${esc(p.texto)}">` : ''}</td></tr>`; }).join('')}</tbody></table></div>
       <button type="button" class="boton boton-chico" data-todo>Pagar todo lo marcado / repartir el monto</button>`
       : '<p class="nota">Este proveedor no tiene nada pendiente: el pago va como gasto con categoría.</p>';
     if (!f.monto.value && aplicPrevias.length) f.monto.value = aplicPrevias.reduce((s, a) => s + Number(a.monto || 0), 0).toFixed(2) || '';
@@ -128,7 +136,16 @@ function formularioPago(zona, ctx, previo, alGuardar) {
     if (ev.target.closest('[data-todo]')) {   // reparte el monto en orden (lo más viejo primero) o paga todo si no hay monto
       let resto = Number(f.monto.value || 0);
       const inputs = [...za.querySelectorAll('[data-aplicar]')];
-      if (!resto) { inputs.forEach((i) => { const d = JSON.parse(i.dataset.aplicar); i.value = d.contrato_id ? '' : d.saldo.toFixed(2); });   /* los anticipos a contrato se escriben a mano */ f.monto.value = inputs.reduce((s, i) => s + Number(i.value), 0).toFixed(2); }
+      const pct = Number(f.desc_pago_pct?.value || 0) / 100;
+      if (!resto) {
+        inputs.forEach((i) => {
+          const d = JSON.parse(i.dataset.aplicar), ds = i.closest('tr').querySelector('[name=descuento]');
+          if (d.contrato_id) { i.value = ''; return; }   /* los anticipos a contrato se escriben a mano */
+          const desc = ds && pct ? Math.round(d.saldo * pct * 100) / 100 : 0;
+          i.value = (d.saldo - desc).toFixed(2); if (ds) ds.value = desc ? desc.toFixed(2) : '';
+        });
+        f.monto.value = inputs.reduce((s, i) => s + Number(i.value), 0).toFixed(2);
+      }
       else inputs.forEach((i) => { const s = JSON.parse(i.dataset.aplicar).saldo; const v = Math.min(s, resto); i.value = v > 0 ? v.toFixed(2) : ''; resto -= v; });
       resumen();
     }

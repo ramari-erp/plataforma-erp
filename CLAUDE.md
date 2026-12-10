@@ -81,6 +81,12 @@ Todo en español: tablas, columnas, interfaz y mensajes.
   unidad, categoría, mínimo, `piezas_por_paquete`; revisado solo admin) y `corregir_costo_alm()` (costo del INICIAL; null = sin costo;
   almacén null = todos; recalcula kárdex) con bitácora `correcciones_alm`/`v_correcciones_alm`. Compras por paquete:
   `compra_renglones.piezas_por_unidad`; `recibir_compra()` mete cantidad × piezas a precio ÷ piezas.
+  Existencias físicas (0044, almacen_fisicas.js, pestaña 'fisicas'; reemplaza el botón "Actualizar inventario"): `existencias_fisicas_alm`
+  (lo contado por almacén a `almacenes.inicial_fecha`); `guardar_existencias_fisicas(almacén, fecha, items)` (artículos nuevos con
+  proveedor, presentación, piezas y precio de la presentación → `articulos.presentacion/proveedor_id/piezas_por_paquete`, revisado=false;
+  llama a `actualizar_inventario_alm`). `bloquear_inventario_alm()` admin; bloqueado no se cambia (ni actualizar_inventario_alm).
+  Almacén de granja: lo contado se carga a la granja/área el día del conteo y `v_salidas_cubiertas_alm` hace que las salidas
+  posteriores gasten primero esas piezas sin volver a cargarlas (v_cargos_alm, entradas_granja, costo_crianza).
   Medicamentos del alimento llegan directo a planta (no pasan por almacén); el empaque de huevo llega directo a los
   almacenes de aves de Durazno, Paraíso y Princesita (entradas en el almacén de la granja).
 - Granjas → granja → "Lo que entró" (0029, granjas.js): `entradas_granja(granja, desde, hasta)` (security definer; respeta
@@ -148,6 +154,9 @@ Todo en español: tablas, columnas, interfaz y mensajes.
   contratos_proveedor, compras, facturas_proveedor, egresos — si se agrega una tabla con proveedor_id, agregarla ahí y en
   `usos_proveedor`), `fusionar_proveedores_iguales()`, `proveedores_parecidos()` (distancia_texto propia, sin extensiones) y
   `proveedores_distintos`. Proveedores del reporte CONTPAQi en datos/0011 (generar_precios_almacen.py; ya no en datos/0008).
+  Descuentos (0045): `compras.descuento_pct` = descuento en la factura (baja subtotal antes del IVA, retenciones y COSTO: recibir_compra,
+  entradas_granja, costo_crianza, generales usan importe × (1 − descuento_pct/100)); `egreso_aplicaciones.descuento` = pronto pago (saldo =
+  total − pagado − descuentos; no cambia el costo). v_compras: descuento_pct, descuento, descuento_pago.
   Berries (0038): `facturar_ventas(numero, empresa, fecha, ventas[])` = una factura para varias ventas (cada venta guarda su parte);
   Cobranza → estado de cuenta "Una factura para varias ventas" y en el pago "Pagar la factura completa".
 - Almacenes de planta (`grupos_almacen`): Sorgo (zona roja 4,800 t + 10 t tolvas) y Maíz (zona amarilla 1,350 t + 10 t) separados (0023).

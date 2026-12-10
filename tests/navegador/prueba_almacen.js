@@ -75,16 +75,35 @@ async function abrir(b, vp, perfil, errores) {
     await pg.selectOption('#form-salida [name=almacen]', '3'); await pg.waitForTimeout(150);
     console.log(nombre, 'almacén de granja fija la granja:', await pg.inputValue('#form-salida [name=granja]'), await pg.isDisabled('#form-salida [name=granja]'), await pg.inputValue('#form-salida [name=area]'));
 
-    await pg.goto('http://local/#/almacen/existencias'); await pg.waitForSelector('#lista-exis table');
+    // Existencias físicas: inventario inicial del almacén de aves de Durazno, con un producto nuevo
+    pg.on('dialog', (d) => d.accept());
+    await pg.goto('http://local/#/almacen/fisicas'); await pg.waitForSelector('#elige-fisicas');
+    await pg.selectOption('#elige-fisicas [name=almacen]', '3'); await pg.waitForSelector('#form-fisicas');
+    console.log(nombre, 'estado físicas:', await txt(pg, '#zona-fisicas .caja'));
+    await pg.fill('#tabla-fisicas tr[data-id="1"] [name=cantidad]', '900'); await pg.fill('#tabla-fisicas tr[data-id="1"] [name=costo]', '280');
+    await pg.fill('#form-fisicas [name=buscar]', 'clavo'); await pg.waitForTimeout(50);
+    await pg.fill('#tabla-fisicas tr[data-id="3"] [name=cantidad]', '150');
+    await pg.click('#agregar-fisicas summary');
+    await pg.fill('#agregar-fisicas [name=n_nombre]', 'Vitamina AD3E 500 ml'); await pg.click('#agregar-fisicas [data-agregar]'); await pg.waitForTimeout(250);
+    await pg.fill('#agregar-fisicas [name=n_proveedor]', 'ecozoo'); await pg.waitForSelector('.sugerencias:not(.oculto) li');
+    console.log(nombre, 'proveedores sugeridos:', await txt(pg, '.sugerencias:not(.oculto)'));
+    await pg.click('.sugerencias li[data-i]');
+    await pg.fill('#agregar-fisicas [name=n_presentacion]', 'caja'); await pg.fill('#agregar-fisicas [name=n_piezas]', '12');
+    await pg.fill('#agregar-fisicas [name=n_precio]', '240'); await pg.fill('#agregar-fisicas [name=n_cantidad]', '30');
+    console.log(nombre, 'costo nuevo:', await txt(pg, '#costo-nuevo'));
+    await pg.click('#agregar-fisicas [data-agregar]'); await pg.waitForTimeout(50);
+    console.log(nombre, 'resumen físicas:', await txt(pg, '#resumen-fisicas'));
+    await pg.screenshot({ path: `${OUT}/${nombre}-almacen-fisicas.png`, fullPage: true });
+    { const w = await pg.evaluate(() => document.documentElement.scrollWidth); if (w > vp.width) console.log(nombre, `scroll horizontal en existencias físicas: SÍ (${w})`); }
+    await pg.click('#form-fisicas button[type=submit]'); await pg.waitForSelector('#confirmar-fisicas:not(.oculto)');
+    console.log(nombre, 'confirmar:', await txt(pg, '#confirmar-fisicas'));
+    await pg.click('#form-fisicas button[type=submit]'); await pg.waitForTimeout(200);
+    console.log(nombre, 'guardado físicas:', JSON.stringify(await pg.evaluate(() => window.__fisicas)));
+    await pg.click('#zona-fisicas [data-bloquear]'); await pg.waitForTimeout(200);
+    console.log(nombre, 'bloqueo:', JSON.stringify(await pg.evaluate(() => window.__bloqueo)), await txt(pg, '#zona-fisicas .caja'));
+
+    await pg.goto('http://local/#/almacen/existencias');     await pg.waitForSelector('#lista-exis table');
     console.log(nombre, 'existencias:', (await txt(pg, '#lista-exis .kpis')));
-    await pg.click('#btn-actualizar-inv'); await pg.waitForSelector('#tabla-inv table');
-    await pg.fill('#tabla-inv tr[data-art="1"] [name=contado]', '900'); await pg.fill('#tabla-inv tr[data-art="1"] [name=costo]', '280');
-    await pg.selectOption('[name=categoria_inv]', 'ferretería');
-    await pg.fill('#tabla-inv tr[data-art="3"] [name=contado]', '150');
-    console.log(nombre, 'resumen inv:', await pg.textContent('#resumen-inv'));
-    await pg.screenshot({ path: `${OUT}/${nombre}-almacen-actualizar.png`, fullPage: true });
-    await pg.click('#btn-guardar-inv'); await pg.waitForTimeout(200);
-    console.log(nombre, 'actualizar inventario:', JSON.stringify(await pg.evaluate(() => window.__actualizarInv)));
     await pg.click('[data-kardex="1"]'); await pg.waitForSelector('#lista-exis .tabla-detalle');
     console.log(nombre, 'kárdex:', (await txt(pg, '#lista-exis .tabla-detalle tbody')));
 

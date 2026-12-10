@@ -50,14 +50,16 @@ export function formularioCompra(zona, ctx, { compra = null, detalle = null, alG
       <tfoot><tr><td colspan="9" class="num" id="totales-compra"></td></tr></tfoot></table></div>
     <p class="nota d-almacen">En almacén todo sale por pieza: si se compra en paquete (caja de 100 agujas), escribe los paquetes, el precio del paquete y cuántas piezas trae. Al recibir entran las piezas a su costo por pieza.</p>
     ${recibida ? '' : '<button type="button" class="boton boton-chico" data-mas>+ Otro renglón</button>'}
-    <fieldset class="margen-arriba"><legend>Retenciones <small>(si la factura las trae: fletes, honorarios, rentas…)</small></legend>
+    <fieldset class="margen-arriba"><legend>Descuento y retenciones <small>(si la factura los trae)</small></legend>
       <div class="rejilla">
+        <label>Descuento en la factura %<input type="number" name="descuento_pct" min="0" max="99" step="any" value="${Number(c.descuento_pct) || ''}" placeholder="0"></label>
         <label>IVA retenido %<input type="number" name="ret_iva_pct" min="0" max="16" step="any" list="dl-ret-iva" value="${Number(c.ret_iva_pct) || ''}" placeholder="0"></label>
         <label>ISR retenido %<input type="number" name="ret_isr_pct" min="0" max="35" step="any" list="dl-ret-isr" value="${Number(c.ret_isr_pct) || ''}" placeholder="0"></label>
       </div>
       <datalist id="dl-ret-iva"><option value="4">Fletes 4 %</option><option value="6">Subcontratación 6 %</option><option value="10.666667">Honorarios y rentas (2/3 del IVA)</option></datalist>
       <datalist id="dl-ret-isr"><option value="1.25">RESICO 1.25 %</option><option value="10">Honorarios y rentas 10 %</option></datalist>
-      <p class="nota">Lo retenido se le descuenta al proveedor: el total a pagar es subtotal + IVA − retenciones.</p></fieldset>
+      <p class="nota">El descuento en la factura (p. ej. por pagar anticipado) baja el subtotal antes del IVA y el costo de lo comprado. Lo retenido se le descuenta al proveedor.
+        Total a pagar = subtotal − descuento + IVA − retenciones. Si el descuento se da hasta pagar (la factura viene completa), ponlo al registrar el pago.</p></fieldset>
     <h3>Facturas</h3>
     <div id="facturas-compra"></div>
     <div class="en-linea"><button type="button" class="boton boton-chico" data-mas-factura>+ Factura sin XML</button>
@@ -131,9 +133,10 @@ export function formularioCompra(zona, ctx, { compra = null, detalle = null, alG
       tr.querySelector('.importe').innerHTML = imp ? `${fmt.dinero(imp)}${pz > 1 && cantidad ? `<small>${cantidad * pz} piezas a ${fmt.dinero(imp / (cantidad * pz))}</small>` : ''}` : '—';
       sub += imp; if (tr.querySelector('[name=lleva_iva]').checked) iva += imp * 0.16;
     });
-    const retIva = Math.round(baseIva * Number(f.ret_iva_pct.value || 0)) / 100, retIsr = Math.round(sub * Number(f.ret_isr_pct.value || 0)) / 100;
-    const total = sub + iva - retIva - retIsr;
-    f.querySelector('#totales-compra').innerHTML = `Subtotal ${fmt.dinero(sub)} · IVA ${fmt.dinero(iva)}${retIva ? ` · IVA retenido −${fmt.dinero(retIva)}` : ''}${retIsr ? ` · ISR retenido −${fmt.dinero(retIsr)}` : ''} · <b>Total ${fmt.dinero(total)} ${f.moneda.value}</b>`;
+    const dp = Number(f.descuento_pct.value || 0) / 100, desc = Math.round(sub * dp * 100) / 100, ivaN = Math.round(iva * (1 - dp) * 100) / 100;
+    const retIva = Math.round(baseIva * (1 - dp) * Number(f.ret_iva_pct.value || 0)) / 100, retIsr = Math.round(sub * (1 - dp) * Number(f.ret_isr_pct.value || 0)) / 100;
+    const total = sub - desc + ivaN - retIva - retIsr;
+    f.querySelector('#totales-compra').innerHTML = `Subtotal ${fmt.dinero(sub)}${desc ? ` · Descuento −${fmt.dinero(desc)}` : ''} · IVA ${fmt.dinero(ivaN)}${retIva ? ` · IVA retenido −${fmt.dinero(retIva)}` : ''}${retIsr ? ` · ISR retenido −${fmt.dinero(retIsr)}` : ''} · <b>Total ${fmt.dinero(total)} ${f.moneda.value}</b>`;
     const xmlTotal = facturas.reduce((s, x) => s + Number(x.total || 0), 0);
     const aviso2 = facturas.length && xmlTotal && Math.abs(xmlTotal - total) > 1 ? ` <span class="dif-menos">· las facturas suman ${fmt.dinero(xmlTotal)}</span>` : '';
     f.querySelector('#totales-compra').innerHTML += aviso2;
@@ -262,7 +265,7 @@ export function formularioCompra(zona, ctx, { compra = null, detalle = null, alG
         almacen_id: f.almacen_id.value, granja_id: f.granja_id.value, area: f.area.value, lote_id: d === 'granja' && f.area.value === 'aves' ? f.lote_id.value : '',
         contrato_id: f.contrato_id.value, forma_pago: !compra && pago === 'contado' ? 'contado' : compra?.forma_pago || 'credito',
         entrega: f.querySelector('[name=entrega]:checked')?.value || 'llego', notas: f.notas.value,
-        ret_iva_pct: f.ret_iva_pct.value || 0, ret_isr_pct: f.ret_isr_pct.value || 0 };
+        ret_iva_pct: f.ret_iva_pct.value || 0, ret_isr_pct: f.ret_isr_pct.value || 0, descuento_pct: f.descuento_pct.value || 0 };
       const facs = facturas.filter((x) => x.folio || x.uuid).map(({ id, serie, folio, uuid, fecha, subtotal, iva, total, xml_ruta, pdf_ruta }) =>
         ({ id, serie, folio, uuid, fecha, subtotal, iva, total, xml_ruta, pdf_ruta }));
       if (facturas.some((x) => !x.folio && !x.uuid && (x.xml_ruta || x.pdf_ruta))) throw new Error('A una factura le falta el folio.');

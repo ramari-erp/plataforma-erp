@@ -65,7 +65,9 @@ const txt2 = async (pg, s) => (await pg.textContent(s)).replace(/\s+/g, ' ').tri
     await pg.click('[data-pagar="8"]'); await pg.waitForSelector('#tabla-aplicar');
     console.log(nombre, 'pago preparado:', await pg.inputValue('#form-pago [name=proveedor]'), '|', await pg.$$eval('#tabla-aplicar tbody tr', (l) => l.map((tr) => tr.innerText.replace(/\s+/g, ' ').slice(0, 60)).join(' | ')));
     await pg.fill('#form-pago [name=monto]', '');
+    await pg.fill('#form-pago [name=desc_pago_pct]', '3');
     await pg.click('[data-todo]');
+    console.log(nombre, 'resumen con pronto pago:', await txt2(pg, '#resumen-pago'));
     console.log(nombre, 'monto al pagar todo:', await pg.inputValue('#form-pago [name=monto]'));
     await pg.click('#form-pago button[type=submit]'); await pg.waitForFunction(() => window.__egreso);
     console.log(nombre, 'pago:', JSON.stringify(await pg.evaluate(() => [window.__egreso.e.monto, window.__egreso.aplicaciones])));
@@ -101,11 +103,13 @@ const txt2 = async (pg, s) => (await pg.textContent(s)).replace(/\s+/g, ' ').tri
     await pg.fill('#renglones-compra tbody tr >> nth=0 >> [name=cantidad]', '1'); await pg.fill('#renglones-compra tbody tr >> nth=0 >> [name=precio]', '10000');
     await pg.fill('#form-compra [name=ret_iva_pct]', '4');
     console.log(nombre, 'flete con retención:', await txt2(pg, '#totales-compra'));
+    await pg.fill('#form-compra [name=descuento_pct]', '5');
+    console.log(nombre, 'flete con descuento:', await txt2(pg, '#totales-compra'));
     await scroll('compra con buscador');
     await pg.screenshot({ path: `${OUT}/${nombre}-compra-buscador.png`, fullPage: true });
     await pg.evaluate(() => { window.__compra = null; });
     await pg.click('#form-compra button[type=submit]'); await pg.waitForFunction(() => window.__compra);
-    console.log(nombre, 'compra servicio:', JSON.stringify(await pg.evaluate(() => [window.__compra.compra.ret_iva_pct, window.__compra.renglones.map((x) => [x.producto_id, x.producto_nuevo, x.rubro])])));
+    console.log(nombre, 'compra servicio:', JSON.stringify(await pg.evaluate(() => [window.__compra.compra.ret_iva_pct, window.__compra.compra.descuento_pct, window.__compra.renglones.map((x) => [x.producto_id, x.producto_nuevo, x.rubro])])));
 
     await pg.goto('http://local/#/compras/productos'); await pg.waitForSelector('#tabla-productos');
     await pg.fill('#filtros-productos [name=buscar]', 'honorarios'); await pg.waitForTimeout(100);

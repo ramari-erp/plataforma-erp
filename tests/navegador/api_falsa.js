@@ -28,7 +28,7 @@ const llegadas = [
   { id: 2, fecha: f(0), materia_prima_id: 1, materia_prima: 'SORGO', proveedor: 'LANDUS', kg_neto: 30210, humedad_pct: 13.5, precio_kg: 5.12, total: 154675.2, factura: 'A-123', boleta: '8812', contrato_id: 1, contrato: 'PRV-101', kg_excedente_contrato: 0, pendientes: [], proveedor_id: 1, capturado_por: 'Capturista planta', capturado_en: new Date().toISOString() },
   { id: 1, fecha: f(-2), materia_prima_id: 2, materia_prima: 'PASTA DE SOYA', proveedor: null, kg_neto: 20000, humedad_pct: null, precio_kg: 6.66, tipo_cambio: 18.5, total: 133200, factura: null, boleta: null, contrato_id: 2, contrato: 'LND-7', kg_excedente_contrato: 5000, precio_provisional: true, pendientes: ['factura', 'precio'], capturado_por: 'Admin', capturado_en: new Date().toISOString() },
 ];
-let provs = [{ id: 1, nombre: 'LANDUS' }];
+let provs = [{ id: 1, nombre: 'LANDUS' }, { id: 4, nombre: 'LABORATORIOS ECOZOO SA DE CV' }, { id: 9, nombre: 'COMERCIALIZADORA ECOZOO SA DE CV' }];
 const usuarios = [{ id: 'a', email: 'admin@ramarierp.com', nombre: 'Rafael', rol: 'administrador', activo: true, modulos: [] }];
 export const api = {
   async sesion() { return sesion; },
@@ -172,6 +172,12 @@ export const api = {
   async guardarSalidaAlm(s, r, id) { window.__salida = { s, r, id }; return 3; },
   async eliminarDocumentoAlm(t, id) { window.__eliminado = { t, id }; },
   async actualizarInventarioAlm(a, fe, r) { window.__actualizarInv = { a, fe, r }; return r.length; },
+  async almacenInicial(id) { const b = (window.__bloqueado || {})[id]; const c = (window.__fisicasGuardadas || {})[id];
+    return { id, inicial_fecha: c ? '2026-12-01' : null, inicial_bloqueado: !!b, inicial_bloqueado_en: b ? '2026-12-10T16:00:00Z' : null, bloqueado_por: b ? 'Rafael' : null,
+      articulos_contados: c ? c.length : 0, valor: c ? 252000 : 0 }; },
+  async existenciasFisicas(id) { return ((window.__fisicasGuardadas || {})[id] || []).filter((x) => x.articulo_id).map((x) => ({ articulo_id: x.articulo_id, fecha: '2026-12-01', cantidad: x.cantidad, costo_unitario: x.costo_unitario ?? null })); },
+  async guardarExistenciasFisicas(a, fe, items) { window.__fisicas = { a, fe, items }; (window.__fisicasGuardadas ||= {})[a] = items; return items.length; },
+  async bloquearInventarioAlm(a, b) { window.__bloqueo = { a, b }; (window.__bloqueado ||= {})[a] = b; },
   async corteSugeridoAlm() { return [{ articulo_id: 1, articulo: 'ZYTRA 1LT', unidad: 'garrafa', existencia: 1065, costo_promedio: 295.45, ultimo_conteo: null },
     { articulo_id: 2, articulo: 'BAYTRIL', unidad: 'frasco', existencia: 15, costo_promedio: 500, ultimo_conteo: f(-40) }]; },
   async conteosAlm() { return [{ id: 1, fecha: f(-7), articulo: 'ZYTRA 1LT', unidad: 'garrafa', cantidad_sistema: 1070, cantidad_fisica: 1065, diferencia: -5, valor_diferencia: -1477.27, motivo: 'caja rota', faltantes_90_dias: 2, capturado_por: 'Alejandro' }]; },

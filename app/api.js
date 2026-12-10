@@ -325,7 +325,7 @@ export const api = {
   async misGranjas() { return ok(await sb.from('perfil_granjas').select('granja_id')); },
   async granjasUsuario(perfil) { return ok(await sb.from('perfil_granjas').select('granja_id').eq('perfil_id', perfil)); },
   async guardarGranjasUsuario(perfil, granjas) { return ok(await sb.rpc('guardar_granjas_usuario', { p_perfil: perfil, p_granjas: granjas })); },
-  async articulos() { return ok(await sb.from('articulos').select('id,codigo,nombre,unidad,categoria,minimo,revisado,activo,piezas_por_paquete').order('nombre')); },
+  async articulos() { return ok(await sb.from('articulos').select('id,codigo,nombre,unidad,categoria,minimo,revisado,activo,piezas_por_paquete,presentacion').order('nombre')); },
   async crearArticulo({ nombre, unidad, categoria, codigo, minimo }) {
     return ok(await sb.rpc('crear_articulo', { p_nombre: nombre, p_unidad: unidad, p_categoria: categoria, p_codigo: codigo || null, p_minimo: minimo ?? null }));
   },
@@ -334,6 +334,10 @@ export const api = {
   async corregirCostoAlm(articulo, costo, almacen, motivo) {
     return ok(await sb.rpc('corregir_costo_alm', { p_articulo: articulo, p_costo: costo, p_almacen: almacen ?? null, p_motivo: motivo || null }));
   },
+  async almacenInicial(almacen) { return ok(await sb.from('v_almacenes_inicial').select('*').eq('id', almacen).maybeSingle()); },
+  async existenciasFisicas(almacen) { return ok(await sb.from('existencias_fisicas_alm').select('articulo_id,fecha,cantidad,costo_unitario').eq('almacen_id', almacen).range(0, 4999)); },
+  async guardarExistenciasFisicas(almacen, fecha, items) { return ok(await sb.rpc('guardar_existencias_fisicas', { p_almacen: almacen, p_fecha: fecha, p_items: items })); },
+  async bloquearInventarioAlm(almacen, bloquear) { return ok(await sb.rpc('bloquear_inventario_alm', { p_almacen: almacen, p_bloquear: bloquear })); },
   async costosInicialesAlm(almacen) { return ok(await sb.rpc('costos_iniciales_alm', { p_almacen: almacen })); },
   async correccionesAlm() { return ok(await sb.from('v_correcciones_alm').select('*').order('creado_en', { ascending: false }).limit(300)); },
   async existenciasAlm({ almacen } = {}) {

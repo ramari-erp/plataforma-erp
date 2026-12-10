@@ -90,7 +90,7 @@ function seccionComprasLista(zona, ctx, sigue) {
         <tbody>${filas.map((c) => `<tr><td>${fmt.fecha(c.fecha)}<small>#${c.id}</small></td><td>${esc(c.proveedor)}<small>${esc(c.razon_social || '')}</small></td>
           <td>${esc(c.conceptos || '')}${c.facturas ? `<small>Factura ${esc(c.facturas)}${c.n_xml ? ' · XML' : ''}</small>` : '<small class="dif-menos">Sin factura</small>'}</td>
           <td>${esc(destinoTexto(c))}${c.parvada ? `<small>Parvada ${esc(c.parvada)}</small>` : ''}${c.contrato ? `<small>Contrato: ${esc(c.contrato)}</small>` : ''}</td>
-          <td class="num">${dinero(c.total, c.moneda)}${Number(c.ret_iva) + Number(c.ret_isr) > 0 ? `<small>con retenciones ${dinero(Number(c.ret_iva) + Number(c.ret_isr), c.moneda)}</small>` : ''}
+          <td class="num">${dinero(c.total, c.moneda)}${Number(c.ret_iva) + Number(c.ret_isr) > 0 ? `<small>con retenciones ${dinero(Number(c.ret_iva) + Number(c.ret_isr), c.moneda)}</small>` : ''}${Number(c.descuento) > 0 ? `<small>descuento ${Number(c.descuento_pct)} % (${dinero(c.descuento, c.moneda)})</small>` : ''}${Number(c.descuento_pago) > 0 ? `<small>descuento al pagar ${dinero(c.descuento_pago, c.moneda)}</small>` : ''}
             ${c.pagado > 0 && c.saldo > 0.005 ? `<small>pagado ${dinero(c.pagado, c.moneda)} en ${c.n_pagos} abono${c.n_pagos === 1 ? '' : 's'} · debe ${dinero(c.saldo, c.moneda)}</small>` : ''}</td>
           <td>${etiqueta(PAGO[c.estado_pago])} ${c.estado_pago !== 'pagada' ? diasSinPagar(c.dias_sin_pagar) : ''}</td>
           <td>${etiqueta(ENTREGA[c.entrega] || ['', c.entrega])}</td>
