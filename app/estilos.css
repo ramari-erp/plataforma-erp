@@ -425,7 +425,7 @@ input.sin-elegir { border-color: var(--alerta); box-shadow: 0 0 0 1px var(--aler
 .kpi-ancho small { display: block; line-height: 1.5; }
 @media print {
   .etiquetas { display: block; }
-  .etiqueta { width: 3in; height: 2in; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; align-items: center;
+  .etiqueta { width: 7.5cm; height: 5cm; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; align-items: center;
     text-align: center; font-weight: 700; break-after: page; overflow: hidden; padding: 0 .1in; }
   .etiqueta:last-child { break-after: auto; }
   .etiqueta p { margin: 0 0 .06in; line-height: 1.05; }
@@ -434,3 +434,11 @@ input.sin-elegir { border-color: var(--alerta); box-shadow: 0 0 0 1px var(--aler
 }
 @media print { .etiqueta { color: #000 !important; background: #fff !important; border-radius: 0; } }
 .kpi-ancho small b { font-size: 1rem; display: inline; }
+@media print {
+  .etiqueta-dentro { width: 5cm; height: 7.5cm; box-sizing: border-box; padding: .25cm .35cm; break-after: page; overflow: hidden; color: #000; background: #fff;
+    font-weight: 700; font-size: 10.5pt; display: flex; flex-direction: column; justify-content: center; }
+  .etiqueta-dentro:last-child { break-after: auto; }
+  .etd-numero { text-align: center; font-size: 16pt; margin: 0 0 .12cm; }
+  .etd-linea { display: flex; justify-content: space-between; margin: 0 0 .06cm; line-height: 1.15; }
+  .etd-total { font-size: 12pt; margin-top: .08cm; }
+}

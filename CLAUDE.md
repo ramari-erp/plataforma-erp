@@ -197,8 +197,13 @@ Todo en español: tablas, columnas, interfaz y mensajes.
   social); préstamo nuevo en la semana (`prestamo_nuevo`, `prestamo_semanas`, `prestamo_gracia`): suma al neto/efectivo, no al costo; `aplicar_nomina()`
   crea el préstamo (`prestamos_nomina.nomina_id`, `inicio_descuento` = fin + 1 + 7 × gracia), `reabrir_nomina()` lo quita si no tiene abonos; `gracia` =
   sin abono esa semana; el abono se sugiere desde `inicio_descuento`. Pantalla: tabla en caja con encabezado fijo y su propia barra horizontal + botones
-  ◀ ▶ / Captura / Préstamos / Totales. Impresión: etiquetas de sobre 3 × 2 pulg. (número, puesto o grupo, nombre; @page dinámico, como Etiq.docx de RH)
+  ◀ ▶ / Captura / Préstamos / Totales. Impresión: etiquetas de sobre (@page dinámico, como Etiq.docx de RH)
   y "Excel formato RH" (columnas de Etiq.xlsx: grupo … SUELDO, DIA, EXT O CARG, PRESTAMO … ABONO, DIA, INFONAVIT, TARJETA, TOTAL).
+  Etiquetas (0055): de fuera 7.5 × 5 cm (número, puesto o grupo, nombre) y de dentro 5 × 7.5 cm vertical (número + SUELDO, DIA, EXT O CARG, PRESTAMO,
+  ABONO, INFONAVIT, MENOS DIA, TARJETA, TOTAL como Etiq - copia.docx); solo empleados con efectivo. Históricas: `nominas.historica` (cargadas del Excel
+  con `scripts/generar_nomina_historia.py`): aplicadas, cuentan en costos, sus abonos NO bajan préstamos (v_prestamos_nomina las excluye). El Excel de RH
+  repite números de empleado: el segundo recibe uno nuevo después del más alto (mismo orden en arranque e historia; nota en el empleado). Pagos por hora,
+  destajo o "cargadas" sin sueldo fijo = empleados con sueldo 0 y todo en extras.
 - Almacenes de planta (`grupos_almacen`): Sorgo (zona roja 4,800 t + 10 t tolvas) y Maíz (zona amarilla 1,350 t + 10 t) separados (0023).
 - Materias primas nuevas: `crear_materia_prima()` (capturista de planta) las deja `revisada = false`; el
   administrador las revisa en Planta → Materias primas. Duplicados por `nombre_normalizado()` (sin acentos).

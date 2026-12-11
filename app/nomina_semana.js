@@ -75,7 +75,8 @@ export function seccionSemana(z, ctx, inicioPedido) {
             <button type="button" class="boton boton-chico" id="btn-faltantes">Agregar empleados nuevos</button>` : ''}
           <button type="button" class="boton" id="btn-excel-nom">Descargar Excel</button>
           <button type="button" class="boton" id="btn-formato-rh">Excel formato RH</button>
-          <button type="button" class="boton" id="btn-sobres">Imprimir etiquetas de sobres</button>
+          <button type="button" class="boton" id="btn-sobres">Etiqueta de fuera (7.5 × 5 cm)</button>
+          <button type="button" class="boton" id="btn-dentro">Etiqueta de dentro (5 × 7.5 cm)</button>
           <button type="button" class="boton" id="btn-firmas">Imprimir lista de firmas</button>
           ${nom.estado === 'aplicada' && ctx.admin ? '<button type="button" class="boton boton-chico" id="btn-reabrir">Reabrir (administrador)</button>' : ''}
         </div>
@@ -196,7 +197,8 @@ export function seccionSemana(z, ctx, inicioPedido) {
       try { await guardar(); await api.quitarDeNomina(nom.id, r.empleado_id); cargar(); } catch (e) { aviso(e.message, 'error'); }
     });
     zs.querySelector('#btn-excel-nom').addEventListener('click', () => descargarExcel(nom, datos(), prestamos, ctx.config));
-    zs.querySelector('#btn-sobres').addEventListener('click', () => imprimir(etiquetas(datos()), '@page { size: 3in 2in; margin: 0; }'));
+    zs.querySelector('#btn-sobres').addEventListener('click', () => imprimir(etiquetas(datos()), '@page { size: 7.5cm 5cm; margin: 0; }'));
+    zs.querySelector('#btn-dentro').addEventListener('click', () => imprimir(etiquetasDentro(datos()), '@page { size: 5cm 7.5cm; margin: 0; }'));
     zs.querySelector('#btn-formato-rh').addEventListener('click', () => descargarFormatoRh(nom, datos(), prestamos));
     zs.querySelector('#btn-firmas').addEventListener('click', () => imprimir(firmas(nom, datos())));
   }
@@ -278,6 +280,21 @@ function etiquetas(filas) {
   const orden = [...filas].filter((r) => r.efectivo > 0).sort((a, b) => (a.grupo_orden ?? 0) - (b.grupo_orden ?? 0) || (a.numero ?? 0) - (b.numero ?? 0));
   return `<div class="etiquetas">${orden.map((r) => `<div class="etiqueta"><p class="etq-numero">${r.numero ?? ''}</p>
     <p class="etq-puesto">${esc(r.puesto || r.grupo || '')}</p><p class="etq-nombre">${esc(r.nombre)}</p></div>`).join('')}</div>`;
+}
+
+// Etiqueta de dentro del sobre (5 × 7.5 cm, vertical): número y el desglose como Etiq - copia.docx de RH.
+function etiquetasDentro(filas) {
+  const orden = [...filas].filter((r) => r.efectivo > 0).sort((a, b) => (a.grupo_orden ?? 0) - (b.grupo_orden ?? 0) || (a.numero ?? 0) - (b.numero ?? 0));
+  const v = (x) => (num(x) ? `$${Math.round(num(x)).toLocaleString('es-MX')}` : '$');
+  return `<div class="etiquetas">${orden.map((r) => {
+    const dia = Math.round(num(r.dias_extra) * num(r.salario_semanal) / 7);
+    const ext = r.percepciones - num(r.salario_semanal) - dia;
+    const lin = [['SUELDO', r.salario_semanal], ['DIA', dia], ['EXT O CARG', ext], ['PRESTAMO', r.prestamo_nuevo], ['ABONO', r.abono], ['INFONAVIT', r.infonavit],
+      ['MENOS DIA', r.faltasImporte], ...(num(r.otros_descuentos) ? [['OTROS DESC.', r.otros_descuentos]] : []), ['TARJETA', r.tarjeta]];
+    return `<div class="etiqueta-dentro"><p class="etd-numero">${r.numero ?? ''}</p>
+      ${lin.map(([t, x]) => `<p class="etd-linea"><span>${t}</span><span>${v(x)}</span></p>`).join('')}
+      <p class="etd-linea etd-total"><span>TOTAL</span><span>${v(r.efectivo)}</span></p></div>`;
+  }).join('')}</div>`;
 }
 
 // Excel con las columnas del formato de RH (Etiq.xlsx): A grupo … U total.

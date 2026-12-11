@@ -82,3 +82,10 @@ select numero, abono_prestamo from nomina_renglones where nomina_id = :nom4 and 
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a4';
 select reabrir_nomina(:nom2);
 select count(*) as prestamos_de_la_semana from prestamos_nomina where nomina_id = :nom2;
+-- 0055: una nómina histórica (del Excel) cuenta en costos pero sus abonos no bajan préstamos
+reset role;
+select saldo as saldo_antes from v_prestamos_nomina where nombre = 'JUAN LUIS FRANCO' \gset
+insert into nominas (fecha_inicio, fecha_fin, semana, anio, estado, historica) values ('2026-11-23', '2026-11-29', 48, 2026, 'aplicada', true);
+insert into nomina_renglones (nomina_id, empleado_id, nombre, destino, granja_id, area, salario_semanal, fiscal_modo, tarifa_domingo, tarifa_cargada, tarifa_encerrada, abono_prestamo, costo)
+values ((select id from nominas where semana = 48), :e_a, 'JUAN LUIS FRANCO', 'granja', :palenque, 'cerdos', 3300, 'nada', 0, 0, 0, 400, 3300);
+select :saldo_antes = (select saldo from v_prestamos_nomina where nombre = 'JUAN LUIS FRANCO') as saldo_igual, historica from v_nominas where semana = 48;

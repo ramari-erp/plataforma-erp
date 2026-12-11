@@ -13,7 +13,7 @@ const FALSAS = { '/app/api.js': 'api_falsa.js' };
       r.fulfill({ body: fs.readFileSync(a), contentType: a.endsWith('.js') ? 'text/javascript' : a.endsWith('.css') ? 'text/css' : 'text/html' }); });
     await pg.goto('http://local/'); await pg.fill('input[name=email]', 'a@b.c'); await pg.fill('input[name=password]', 'bien'); await pg.click('button[type=submit]');
     await pg.waitForSelector('#avisos-inicio .lista-avisos, #avisos-inicio .vacio');
-    await pg.evaluate(() => { window.__sinNomina = true; window.print = () => { window.__impreso = document.querySelectorAll('#zona-impresion .etiqueta, #zona-impresion .firmas-grupo').length; window.__pagina = document.getElementById('estilo-pagina')?.textContent || ''; }; });
+    await pg.evaluate(() => { window.__sinNomina = true; window.print = () => { window.__impreso = document.querySelectorAll('#zona-impresion .etiqueta, #zona-impresion .etiqueta-dentro, #zona-impresion .firmas-grupo').length; window.__textoImp = document.getElementById('zona-impresion').innerText; window.__pagina = document.getElementById('estilo-pagina')?.textContent || ''; }; });
     await pg.goto('http://local/#/nomina'); await pg.waitForSelector('#btn-crear-nomina');
     await pg.click('#btn-crear-nomina'); await pg.waitForSelector('#tabla-nomina');
     console.log(nombre, 'creó:', await pg.evaluate(() => window.__crear));
@@ -58,7 +58,8 @@ const FALSAS = { '/app/api.js': 'api_falsa.js' };
     const destino2 = path.join(OUT, `${nombre}-${d2.suggestedFilename()}`); await d2.saveAs(destino2);
     console.log(nombre, 'formato RH:', d2.suggestedFilename());
     if (nombre === 'escritorio') fs.copyFileSync(destino2, path.join(OUT, 'nomina_formato_rh.xlsx'));
-    await pg.click('#btn-sobres'); console.log(nombre, 'etiquetas impresas:', await pg.evaluate(() => [window.__impreso, window.__pagina]));
+    await pg.click('#btn-sobres'); console.log(nombre, 'etiquetas de fuera:', await pg.evaluate(() => [window.__impreso, window.__pagina]));
+    await pg.click('#btn-dentro'); console.log(nombre, 'etiquetas de dentro:', await pg.evaluate(() => [window.__impreso, window.__pagina, window.__textoImp.split('\n').slice(0, 11).join(' | ')]));
     await pg.click('#btn-firmas'); console.log(nombre, 'grupos de firmas:', await pg.evaluate(() => window.__impreso));
     { const w = await pg.evaluate(() => document.documentElement.scrollWidth); console.log(nombre, `scroll horizontal semana: ${w > vp.width ? `SÍ (${w})` : 'no'} errores: ${JSON.stringify(errores)}`); }
     await pg.goto('http://local/#/nomina/empleados'); await pg.waitForSelector('#tabla-empleados');

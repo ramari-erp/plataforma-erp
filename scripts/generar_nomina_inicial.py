@@ -50,6 +50,8 @@ def main(entrada, salida):
     ws = openpyxl.load_workbook(entrada, data_only=True).worksheets[0]
     filas = list(ws.iter_rows(values_only=True))
     grupos, empleados, grupo = [], [], None
+    mayor = max((int(r[0]) for r in filas if isinstance(r[0], (int, float)) and len(r) > 1 and isinstance(r[1], str)), default=0)
+    usados = set()
     for i, r in enumerate(filas):
         a, b = r[0], r[1] if len(r) > 1 else None
         if isinstance(a, str) and a.strip().upper().startswith('NOMINA') and i + 1 < len(filas):
@@ -61,11 +63,16 @@ def main(entrada, salida):
             grupo = a.strip().upper()
             if grupo not in grupos: grupos.append(grupo)
             continue
-        if isinstance(a, (int, float)) and isinstance(b, str) and grupo and num(r[3]) is not None:
+        if isinstance(a, (int, float)) and isinstance(b, str) and grupo:
             sueldo = num(r[5]) if num(r[5]) else round((num(r[4]) or 0) * 7, 2)
             tarjeta = num(r[18]) if len(r) > 18 else None
-            empleados.append(dict(numero=int(a), nombre=' '.join(b.split()).upper(), puesto=(str(r[2]).strip().upper() if r[2] else None),
-                                  grupo=grupo, sueldo=sueldo, infonavit=num(r[17]) or 0, tarjeta=tarjeta))
+            numero, nota = int(a), None
+            if numero in usados:            # el Excel repite números: el segundo recibe uno nuevo (después del más alto)
+                mayor += 1; nota = f'Número repetido en el Excel ({numero}); se le dio el {mayor}'; numero = mayor
+            usados.add(numero)
+            empleados.append(dict(numero=numero, nombre=' '.join(b.split()).upper(), puesto=(str(r[2]).strip().upper() if isinstance(r[2], str) else None),
+                                  grupo=grupo, sueldo=sueldo or 0, infonavit=num(r[17]) or 0, tarjeta=tarjeta, nota=nota,
+                                  por_dia=num(r[3]) is None))
     out = ['-- Arranque de nómina: grupos y empleados desde ' + entrada.split('/')[-1] + ' (hoja "' + ws.title + '").',
            '-- Repetible: no cambia lo que ya exista. NO subir al repositorio (trae sueldos).', '']
     for n, g in enumerate(grupos, 1):
@@ -80,13 +87,16 @@ def main(entrada, salida):
         if e['numero'] in vistos: continue
         vistos.add(e['numero'])
         modo, monto = ('monto', e['tarjeta']) if e['tarjeta'] else ('nada', None)
-        out.append(f"insert into empleados (numero, nombre, puesto, grupo_id, salario_semanal, fiscal_modo, fiscal_monto, infonavit_semanal, fecha_alta) "
+        nota = e['nota'] or ('Sin sueldo fijo (por hora, destajo o cargadas): todo va en extras' if e['por_dia'] else None)
+        out.append(f"insert into empleados (numero, nombre, puesto, grupo_id, salario_semanal, fiscal_modo, fiscal_monto, infonavit_semanal, fecha_alta, notas) "
                    f"select {e['numero']}, {q(e['nombre'])}, {q(e['puesto'])}, (select id from grupos_nomina where nombre = {q(e['grupo'])}), "
-                   f"{e['sueldo']}, '{modo}', {monto if monto is not None else 'null'}, {e['infonavit']}, '2026-01-01' "
+                   f"{e['sueldo']}, '{modo}', {monto if monto is not None else 'null'}, {e['infonavit']}, '2026-01-01', {q(nota)} "
                    f"where not exists (select 1 from empleados where numero = {e['numero']});")
     out.append(f"\n-- {len(grupos)} grupos, {len(vistos)} empleados.")
     open(salida, 'w', encoding='utf-8').write('\n'.join(out) + '\n')
     print(f'{len(grupos)} grupos, {len(vistos)} empleados → {salida}')
+    for e in empleados:
+        if e['nota']: print('  ', e['nombre'], '·', e['nota'])
     sin = [g for g in grupos if g not in DESTINOS]
     if sin: print('Grupos sin destino (quedan como generales):', ', '.join(sin))
 
