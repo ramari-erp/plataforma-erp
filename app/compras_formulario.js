@@ -94,10 +94,14 @@ export function formularioCompra(zona, ctx, { compra = null, detalle = null, alG
   llenar(detalle?.renglones?.map((r) => ({ ...r, clave: r.articulo_id ? `art:${r.articulo_id}` : r.producto_id ? `prod:${r.producto_id}` : '' })) || []);
 
   // Catálogo: artículos del almacén + productos de compra (los que se llaman igual que un artículo se muestran una vez)
-  const catArt = ctx.articulos.map((a) => ({ clave: `art:${a.id}`, nombre: a.nombre, codigo: a.codigo, detalle: `almacén · ${a.unidad}`, unidad: a.unidad, piezas: a.piezas_por_paquete }));
+  const otros = (clave) => (ctx.nombres || []).filter((n) => n.clave === clave).map((n) => n.nombre);   // nombres de factura relacionados
+  const tambien = (clave) => (otros(clave).length ? `también: ${otros(clave).join(', ')}` : '');
+  const catArt = ctx.articulos.map((a) => ({ clave: `art:${a.id}`, nombre: a.nombre, codigo: a.codigo, otros: otros(`art:${a.id}`),
+    detalle: [`almacén · ${a.unidad}`, tambien(`art:${a.id}`)].filter(Boolean).join(' · '), unidad: a.unidad, piezas: a.piezas_por_paquete }));
   const nombresArt = new Set(catArt.map((x) => normalizar(x.nombre)));
   const catTodo = [...catArt, ...(ctx.productos || []).filter((x) => x.activo !== false && !nombresArt.has(normalizar(x.nombre))).map((x) => ({
-    clave: `prod:${x.id}`, nombre: x.nombre, codigo: x.codigo, detalle: [x.rubro, x.unidad, x.revisado === false ? 'por revisar' : ''].filter(Boolean).join(' · '),
+    clave: `prod:${x.id}`, nombre: x.nombre, codigo: x.codigo, otros: otros(`prod:${x.id}`),
+    detalle: [x.rubro, x.unidad, x.revisado === false ? 'por revisar' : '', tambien(`prod:${x.id}`)].filter(Boolean).join(' · '),
     unidad: x.unidad, rubro: x.rubro }))];
   const fuente = () => (destino() === 'almacen' ? catArt : catTodo);
   const marcaNuevo = (input, nuevo) => {

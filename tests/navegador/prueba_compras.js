@@ -19,7 +19,7 @@ const txt2 = async (pg, s) => (await pg.textContent(s)).replace(/\s+/g, ' ').tri
 (async () => {
   const b = await chromium.launch();
   for (const [nombre, vp] of [['escritorio', { width: 1280, height: 900 }], ['celular', { width: 390, height: 844 }]]) {
-    const pg = await b.newPage({ viewport: vp }); const errores = [];
+    const pg = await b.newPage({ viewport: vp }); const errores = []; pg.on('dialog', (d) => d.accept());
     pg.on('pageerror', (e) => errores.push(e.message)); pg.on('console', (m) => m.type() === 'error' && errores.push(m.text()));
     await pg.route('http://local/**', (r) => { let ruta = new URL(r.request().url()).pathname; if (ruta === '/') ruta = '/index.html';
       const a = FALSAS[ruta] ? `${S}/${FALSAS[ruta]}` : R + ruta;
@@ -134,12 +134,24 @@ const txt2 = async (pg, s) => (await pg.textContent(s)).replace(/\s+/g, ' ').tri
     await pg.goto('http://local/#/compras/productos'); await pg.waitForSelector('#tabla-productos');
     await pg.fill('#filtros-productos [name=buscar]', 'honorarios'); await pg.waitForTimeout(100);
     console.log(nombre, 'productos:', await txt2(pg, '#lista-productos'));
+    // "Es el mismo que…": el nuevo pasa a ser otro nombre de uno que ya existe
+    await pg.fill('#tabla-productos tr[data-id="4"] [name=mismo]', 'flete'); await pg.waitForSelector('.sugerencias:not(.oculto) li');
+    await pg.click('.sugerencias:not(.oculto) li'); await pg.click('#tabla-productos tr[data-id="4"] [data-relacionar]');
+    await pg.waitForFunction(() => window.__relacion);
+    console.log(nombre, 'relacionado:', JSON.stringify(await pg.evaluate(() => window.__relacion)));
+    await pg.fill('#filtros-productos [name=buscar]', 'torton'); await pg.waitForTimeout(100);
+    console.log(nombre, 'busca por el otro nombre:', await txt2(pg, '#lista-productos'));
+    await pg.click('#tabla-productos tr[data-id="1"] [data-otro-nombre]'); await pg.fill('#tabla-productos tr[data-id="1"] [name=otro_nombre]', 'Flete local');
+    await pg.click('#tabla-productos tr[data-id="1"] [data-agregar-nombre]'); await pg.waitForFunction(() => window.__otroNombre);
+    console.log(nombre, 'otro nombre:', JSON.stringify(await pg.evaluate(() => window.__otroNombre)));
+    await pg.goto('http://local/#/compras/compras'); await pg.goto('http://local/#/compras/productos'); await pg.waitForSelector('#tabla-productos');
+    await pg.fill('#filtros-productos [name=buscar]', 'honorarios'); await pg.waitForTimeout(100);
     await pg.click('#tabla-productos tr[data-id="4"] [data-aceptar]'); await pg.waitForTimeout(150);
     console.log(nombre, 'producto aceptado:', JSON.stringify(await pg.evaluate(() => window.__productos)));
     await scroll('productos');
 
     // Proveedores repetidos
-    pg.on('dialog', (d) => d.accept());
+    // (diálogos aceptados desde el inicio)
     await pg.goto('http://local/#/compras/proveedores'); await pg.waitForSelector('#tabla-parecidos');
     console.log(nombre, 'parecidos:', await txt2(pg, '#tabla-parecidos tbody'));
     await pg.click('#tabla-parecidos tr[data-a="5"] [data-quedar="a"]'); await pg.waitForTimeout(150);

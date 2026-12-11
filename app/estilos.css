@@ -442,3 +442,10 @@ input.sin-elegir { border-color: var(--alerta); box-shadow: 0 0 0 1px var(--aler
   .etd-linea { display: flex; justify-content: space-between; margin: 0 0 .06cm; line-height: 1.15; }
   .etd-total { font-size: 12pt; margin-top: .08cm; }
 }
+
+/* Otros nombres de un producto */
+.otros-nombres { display: block; margin-top: 4px; }
+.etiqueta-nombre { display: inline-block; background: var(--fondo); border: 1px solid var(--borde); border-radius: 10px; padding: 0 6px; margin: 2px 2px 0 0; }
+.boton-x { border: 0; background: none; cursor: pointer; color: var(--texto-suave); padding: 0 2px; font-size: 1rem; line-height: 1; }
+.relacionar { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+.relacionar input { flex: 1; min-width: 180px; }

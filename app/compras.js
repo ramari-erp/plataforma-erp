@@ -33,11 +33,11 @@ const SECCIONES = [
 
 export async function contextoCompras() {
   const seguro = (p) => p.catch(() => []);
-  const [proveedores, empresas, cuentas, almacenes, granjas, articulos, contratos, parvadas, categorias, familiares, productos] = await Promise.all([
+  const [proveedores, empresas, cuentas, almacenes, granjas, articulos, contratos, parvadas, categorias, familiares, productos, nombres] = await Promise.all([
     api.proveedoresCompras(), api.empresasFacturaRfc(), api.cuentasBancarias(), seguro(api.almacenes()), api.granjas(), seguro(api.articulos()),
-    seguro(api.contratosProveedor()), seguro(api.parvadas()), api.categoriasEgreso(), api.familiares(), seguro(api.productosCompra())]);
+    seguro(api.contratosProveedor()), seguro(api.parvadas()), api.categoriasEgreso(), api.familiares(), seguro(api.productosCompra()), seguro(api.nombresProductos())]);
   return { proveedores, empresas: empresas.filter((e) => e.activa !== false), cuentas: cuentas.filter((c) => c.activa !== false), almacenes,
-    granjas, articulos: articulos.filter((a) => a.activo !== false), contratos, parvadas: parvadas.filter((p) => p.etapa !== 'cerrada'), categorias, familiares, productos,
+    granjas, articulos: articulos.filter((a) => a.activo !== false), contratos, parvadas: parvadas.filter((p) => p.etapa !== 'cerrada'), categorias, familiares, productos, nombres,
     puede: sesion.puedeCapturar('compras') };
 }
 

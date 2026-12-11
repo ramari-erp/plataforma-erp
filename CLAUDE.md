@@ -164,6 +164,11 @@ Todo en español: tablas, columnas, interfaz y mensajes.
   (renglones de entradas de almacén + kárdex; `precio_kg` de la llegada → kárdex MP). Borrar el pago regresa el de la factura. `llegadas_por_pagar()`
   trae `tipo_cambio` y `saldo_usd`. Pantalla de pago: columna "Pesos pagados de verdad" y lectura de varios XML (UUID → `facturas_proveedor`
   → compra/contrato; folio → llegada) que llena lo que se aplica.
+  Otros nombres (0056): `nombres_productos` (nombre de factura → `producto_id` o `articulo_id`; único por `nombre_normalizado`, no choca con productos ni
+  artículos). `relacionar_producto_compra(nuevo, 'prod:ID'|'art:ID')` (admin, en Compras → Productos "Es el mismo que…"): el nombre del nuevo pasa al
+  existente, sus `compra_renglones` se mueven y el nuevo queda inactivo; trigger `redirigir_producto` manda al catálogo los renglones que vuelvan a
+  traer ese producto inactivo. `agregar_nombre_producto()` / `quitar_nombre_producto()` (compras). buscador.js busca y `exacto()` reconoce `otros`
+  (los nombres alternos), así el XML encuentra el producto por el nombre de la factura.
   Berries (0038): `facturar_ventas(numero, empresa, fecha, ventas[])` = una factura para varias ventas (cada venta guarda su parte);
   Cobranza → estado de cuenta "Una factura para varias ventas" y en el pago "Pagar la factura completa".
 - Respaldos (0046, respaldos.js + xlsx.js; menú solo admin y director): `respaldo_mes(desde, hasta)` = JSON con una lista por hoja (ventas,
@@ -204,6 +209,8 @@ Todo en español: tablas, columnas, interfaz y mensajes.
   con `scripts/generar_nomina_historia.py`): aplicadas, cuentan en costos, sus abonos NO bajan préstamos (v_prestamos_nomina las excluye). El Excel de RH
   repite números de empleado: el segundo recibe uno nuevo después del más alto (mismo orden en arranque e historia; nota en el empleado). Pagos por hora,
   destajo o "cargadas" sin sueldo fijo = empleados con sueldo 0 y todo en extras.
+  Razón social inicial: `scripts/generar_nomina_razones.py` (hoja HOJASPARAFIRMARNOMINA, columna D: HTO/HBTO = Carlos Humberto, MRNT/MARONT = Maront,
+  REAL = Pecuaria Real Victoria; con clave = dado de alta; la clave queda en notas). Fuera del repo.
 - Almacenes de planta (`grupos_almacen`): Sorgo (zona roja 4,800 t + 10 t tolvas) y Maíz (zona amarilla 1,350 t + 10 t) separados (0023).
 - Materias primas nuevas: `crear_materia_prima()` (capturista de planta) las deja `revisada = false`; el
   administrador las revisa en Planta → Materias primas. Duplicados por `nombre_normalizado()` (sin acentos).

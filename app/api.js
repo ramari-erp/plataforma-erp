@@ -535,6 +535,10 @@ export const api = {
   async marcarProveedoresDistintos(a, b) { return ok(await sb.rpc('marcar_proveedores_distintos', { p_a: a, p_b: b })); },
   async guardarProveedor(id, cambios) { return ok(await sb.rpc('guardar_proveedor', { p_id: id, p: cambios })); },
   async facturasPorUuid(uuids) { return uuids.length ? ok(await sb.from('facturas_proveedor').select('id,uuid,compra_id,contrato_id,total,moneda,proveedor_id').in('uuid', uuids)) : []; },
+  async nombresProductos() { return ok(await sb.from('v_nombres_productos').select('*').order('nombre')); },
+  async agregarNombreProducto(destino, nombre) { return ok(await sb.rpc('agregar_nombre_producto', { p_destino: destino, p_nombre: nombre })); },
+  async quitarNombreProducto(id) { return ok(await sb.rpc('quitar_nombre_producto', { p_id: id })); },
+  async relacionarProductoCompra(nuevo, destino) { return ok(await sb.rpc('relacionar_producto_compra', { p_nuevo: nuevo, p_destino: destino })); },
   async proveedoresCompras() { return ok(await sb.from('proveedores').select('id,nombre,rfc').eq('activo', true).order('nombre')); },
   async guardarCompra(compra, renglones, facturas, id) {
     return ok(await sb.rpc('guardar_compra', { p_compra: compra, p_renglones: renglones, p_facturas: facturas ?? null, p_id: id ?? null }));

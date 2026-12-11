@@ -113,10 +113,12 @@
 69. Repite con `supabase/migrations/0054_tipo_cambio_pagos.sql` (compras en dólares pagadas en pesos al tipo de cambio real).
 70. Repite con `supabase/migrations/0055_nomina_historica.sql` (nóminas históricas del Excel: cuentan en costos, sus abonos no bajan préstamos).
 71. Una sola vez, `nomina_arranque_empleados.sql` (la versión nueva, si ya corriste la anterior solo agrega a los que faltaban) y luego `nomina_historia_semana49.sql` (archivos que te entregó Claude; no están en el repositorio).
+72. Una sola vez, `nomina_razones_sociales.sql` (razón social y alta de cada empleado, de la hoja para firmas; no está en el repositorio).
+73. Repite con `supabase/migrations/0056_nombres_alternos.sql` (un producto con el nombre del catálogo y el de la factura).
 67. Una sola vez, el archivo de arranque de nómina que te entregó Claude (`nomina_arranque_empleados.sql`, no está en el repositorio porque trae sueldos).
 62. Revisa en **Table Editor** que existan las tablas `granjas`, `materias_primas`, `formulas`.
 
-Siempre en ese orden: 0001 → 0002 → seed → 0003 → 0004 → 0005 → 0006 → 0007 → 0008 → 0009 → 0010 → 0011 → 0012 → datos/0001 → 0013 → 0014 → datos/0002 → 0015 → 0016 → 0017 → 0018 → 0019 → 0020 → 0021 → 0022 → 0023 → 0024 → 0025 → 0026 → 0027 → 0028 → datos/0003 → 0029 → 0030 → 0031 → 0032 → datos/0004 → 0033 → datos/0005 → 0034 → datos/0006 → datos/0007 → 0035 → 0036 → 0037 → 0038 → 0039 → 0040 → datos/0008 → 0041 → datos/0009 → 0042 → datos/0010 → 0043 → datos/0011 → 0044 → 0045 → 0046 → 0047 → 0048 → 0049 → 0050 → 0051 → 0052 → arranque de nómina → 0053 → 0054 → 0055 → historia de nómina.
+Siempre en ese orden: 0001 → 0002 → seed → 0003 → 0004 → 0005 → 0006 → 0007 → 0008 → 0009 → 0010 → 0011 → 0012 → datos/0001 → 0013 → 0014 → datos/0002 → 0015 → 0016 → 0017 → 0018 → 0019 → 0020 → 0021 → 0022 → 0023 → 0024 → 0025 → 0026 → 0027 → 0028 → datos/0003 → 0029 → 0030 → 0031 → 0032 → datos/0004 → 0033 → datos/0005 → 0034 → datos/0006 → datos/0007 → 0035 → 0036 → 0037 → 0038 → 0039 → 0040 → datos/0008 → 0041 → datos/0009 → 0042 → datos/0010 → 0043 → datos/0011 → 0044 → 0045 → 0046 → 0047 → 0048 → 0049 → 0050 → 0051 → 0052 → arranque de nómina → 0053 → 0054 → 0055 → historia de nómina → razones sociales → 0056.
 Si un archivo marca "already exists", ese archivo ya se había ejecutado: pasa al siguiente. Si una ejecución marca error, no sigas con la siguiente: copia el mensaje y compártelo.
 
 ## Qué queda cargado

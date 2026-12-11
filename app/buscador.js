@@ -12,7 +12,7 @@ export function buscarEn(lista, texto) {
   if (!palabras.length) return lista.slice(0, MAX);
   const puntos = [];
   for (const it of lista) {
-    const h = it._norm || (it._norm = normalizar(`${it.codigo || ''} ${it.nombre}`));
+    const h = it._norm || (it._norm = normalizar(`${it.codigo || ''} ${it.nombre} ${(it.otros || []).join(' ')}`));   // también sus otros nombres
     const n = palabras.filter((p) => h.includes(p)).length;
     if (n < palabras.length && !palabras.some((p) => p.length >= 3 && h.includes(p))) continue;   // "DE", "A"… solos no cuentan
     if (!n) continue;
@@ -26,7 +26,8 @@ export function buscarEn(lista, texto) {
 
 export function exacto(lista, texto) {
   const t = normalizar(texto || '');
-  return t ? lista.find((it) => normalizar(it.nombre) === t || (it.codigo && normalizar(it.codigo) === t)) || null : null;
+  return t ? lista.find((it) => normalizar(it.nombre) === t || (it.codigo && normalizar(it.codigo) === t)
+    || (it.otros || []).some((o) => normalizar(o) === t)) || null : null;
 }
 
 export function autocompletar(contenedor, { selector, fuente, alElegir, alNuevo = null }) {
