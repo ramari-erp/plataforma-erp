@@ -162,6 +162,14 @@ const txt2 = async (pg, s) => (await pg.textContent(s)).replace(/\s+/g, ' ').tri
     await pg.fill('#filtros-productos [name=buscar]', 'honorarios'); await pg.waitForTimeout(100);
     await pg.click('#tabla-productos tr[data-id="4"] [data-aceptar]'); await pg.waitForTimeout(150);
     console.log(nombre, 'producto aceptado:', JSON.stringify(await pg.evaluate(() => window.__productos)));
+    // Un producto de factura que es materia prima de la planta (VIMIFOS 21% = ORTOFOSFATO)
+    await pg.evaluate(() => { window.__relacion = null; });
+    await pg.fill('#filtros-productos [name=buscar]', 'vimifos'); await pg.waitForTimeout(100);
+    await pg.fill('#tabla-productos tr[data-id="5"] [name=mismo]', 'ortofos'); await pg.waitForSelector('.sugerencias:not(.oculto) li');
+    await pg.click('.sugerencias:not(.oculto) li'); await pg.click('#tabla-productos tr[data-id="5"] [data-relacionar]');
+    await pg.waitForFunction(() => window.__relacion);
+    await pg.waitForSelector('#tabla-productos tr[data-id="5"] [data-quitar-mp]');
+    console.log(nombre, 'materia prima:', JSON.stringify(await pg.evaluate(() => window.__relacion)), await txt2(pg, '#tabla-productos tr[data-id="5"]'));
     await scroll('productos');
 
     // Proveedores repetidos

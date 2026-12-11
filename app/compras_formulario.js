@@ -100,10 +100,11 @@ export function formularioCompra(zona, ctx, { compra = null, detalle = null, alG
     detalle: [`almacén · ${a.unidad}`, tambien(`art:${a.id}`)].filter(Boolean).join(' · '), unidad: a.unidad, piezas: a.piezas_por_paquete }));
   const nombresArt = new Set(catArt.map((x) => normalizar(x.nombre)));
   const catTodo = [...catArt, ...(ctx.productos || []).filter((x) => x.activo !== false && !nombresArt.has(normalizar(x.nombre))).map((x) => ({
-    clave: `prod:${x.id}`, nombre: x.nombre, codigo: x.codigo, otros: otros(`prod:${x.id}`),
+    clave: `prod:${x.id}`, nombre: x.nombre, codigo: x.codigo, otros: otros(`prod:${x.id}`), mp: x.materia_prima_id ? (ctx.nombres || []).find((n) => n.clave === `mp:${x.materia_prima_id}`)?.nombre_catalogo || 'materia prima' : null,
     detalle: [x.rubro, x.unidad, x.revisado === false ? 'por revisar' : '', tambien(`prod:${x.id}`)].filter(Boolean).join(' · '),
     unidad: x.unidad, rubro: x.rubro }))];
   const fuente = () => (destino() === 'almacen' ? catArt : catTodo);
+  const avisoMp = (n, mp) => `${n} es materia prima de planta (${mp}): entra al inventario y al costo con la llegada de planta y su factura se paga aplicando el pago a esa llegada. Si la registras aquí, no suma al costo de planta.`;
   const marcaNuevo = (input, nuevo) => {
     const td = input.closest('td');
     td.querySelector('.estado')?.remove();
@@ -114,6 +115,7 @@ export function formularioCompra(zona, ctx, { compra = null, detalle = null, alG
     alElegir: (input, it) => {
       const tr = input.closest('tr'), v = (n) => tr.querySelector(`[name=${n}]`);
       input.value = it.nombre; input.dataset.clave = it.clave; marcaNuevo(input, false);
+      if (it.mp) aviso(avisoMp(it.nombre, it.mp));
       if (!v('unidad').value && it.unidad) v('unidad').value = it.unidad;
       if (!v('rubro').value && it.rubro) v('rubro').value = it.rubro;
       if (it.piezas > 1 && !v('piezas').value) v('piezas').value = Number(it.piezas);
@@ -218,6 +220,8 @@ export function formularioCompra(zona, ctx, { compra = null, detalle = null, alG
           return { concepto: it ? it.nombre : k.descripcion, clave: it?.clave || '', desc_factura: it ? '' : k.descripcion,
             cantidad: k.cantidad, unidad: k.unidad || it?.unidad, rubro: it?.rubro, precio: k.precio, lleva_iva: k.lleva_iva };
         }));
+        const mps = x.conceptos.map((k) => exacto(fuente(), k.descripcion) || (ctx.nombres || []).find((n) => n.clave.startsWith('mp:') && normalizar(n.nombre) === normalizar(k.descripcion))).filter((it) => it && (it.mp || it.clave?.startsWith('mp:')));
+        if (mps.length) aviso(avisoMp(mps.map((it) => it.nombre).join(', '), mps.map((it) => it.mp || it.nombre_catalogo).join(', ')));
         const faltan = x.conceptos.filter((k) => !exacto(fuente(), k.descripcion)).length;
         if (faltan) aviso(`${faltan} concepto(s) de la factura no están en el catálogo: búscalos con otro nombre o agrégalos como nuevos.`);
       }

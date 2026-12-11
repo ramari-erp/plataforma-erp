@@ -173,6 +173,9 @@ Todo en español: tablas, columnas, interfaz y mensajes.
   PZAS/PZA; igual sin espacios, mismas palabras o letra cambiada con los MISMOS números; no sugiere si solo cambia una letra suelta), `productos_distintos`
   + `marcar_productos_distintos()`, `fusionar_productos_compra(conservar, quitar[])` (hereda rubro/unidad/código y usa relacionar_producto_compra).
   Pantalla: posibles repetidos, "Es repetido de…" por producto y marcar varios → "Juntar los marcados en…".
+  Materia prima (0058): `relacionar_producto_compra(nuevo, 'mp:ID')` liga el producto a la materia prima (`productos_compra.materia_prima_id`, sigue activo;
+  su nombre queda en `nombres_productos.materia_prima_id`); `quitar_materia_prima_producto()`. Una compra destino planta de ese producto NO suma al costo de
+  planta en `costos_detalle` (la MP entra por la llegada; la factura se paga aplicando el egreso a la llegada). El formulario de compra avisa.
   Berries (0038): `facturar_ventas(numero, empresa, fecha, ventas[])` = una factura para varias ventas (cada venta guarda su parte);
   Cobranza → estado de cuenta "Una factura para varias ventas" y en el pago "Pagar la factura completa".
 - Respaldos (0046, respaldos.js + xlsx.js; menú solo admin y director): `respaldo_mes(desde, hasta)` = JSON con una lista por hoja (ventas,

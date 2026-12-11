@@ -116,6 +116,7 @@
 72. Una sola vez, `nomina_razones_sociales.sql` (razón social y alta de cada empleado, de la hoja para firmas; no está en el repositorio).
 73. Repite con `supabase/migrations/0056_nombres_alternos.sql` (un producto con el nombre del catálogo y el de la factura).
 74. Repite con `supabase/migrations/0057_productos_repetidos.sql` (juntar productos de compra repetidos).
+75. Repite con `supabase/migrations/0058_productos_materia_prima.sql` (productos de factura que son materia prima de planta).
 67. Una sola vez, el archivo de arranque de nómina que te entregó Claude (`nomina_arranque_empleados.sql`, no está en el repositorio porque trae sueldos).
 62. Revisa en **Table Editor** que existan las tablas `granjas`, `materias_primas`, `formulas`.
 

@@ -12,7 +12,8 @@ export function seccionProductos(zona, ctx, sigue = () => true) {
   const admin = sesion.esAdmin();
   zona.innerHTML = `${admin ? '<div class="tarjeta" id="caja-parecidos"><h3>Posibles repetidos</h3><p class="nota">Buscando…</p></div>' : ''}
     <p class="nota">Catálogo de productos y servicios que se compran (${ctx.productos.length.toLocaleString('es-MX')}). Al registrar una compra se eligen de aquí;
-      lo que se agrega nuevo queda <b>por revisar</b>. Si un nuevo es algo que ya existe con otro nombre (el de la factura), usa <b>"Es el mismo que…"</b>:
+      lo que se agrega nuevo queda <b>por revisar</b>. Si es una <b>materia prima de la planta</b> (p. ej. "VIMIFOS 21%" = ORTOFOSFATO), relaciónalo con ella:
+      su costo entra por la llegada de planta y la factura se paga aplicando el pago a esa llegada. Si un nuevo es algo que ya existe con otro nombre (el de la factura), usa <b>"Es el mismo que…"</b>:
       queda como otro nombre del que ya existía y sus compras se pasan ahí. También puedes agregar otros nombres a mano; el buscador y el XML los reconocen.
       Los artículos del almacén se corrigen en Almacén → Artículos y precios.</p>
     <form class="filtros" id="filtros-productos"><label>Buscar<input name="buscar" placeholder="Nombre o código"></label>
@@ -32,7 +33,7 @@ export function seccionProductos(zona, ctx, sigue = () => true) {
     const [tipo, id] = clave.split(':');
     if (tipo === 'prod') await api.fusionarProductosCompra(Number(id), quitar);
     else for (const q of quitar) await api.relacionarProductoCompra(q, clave);
-    quitar.forEach((q) => { const p = ctx.productos.find((x) => x.id === q); if (p) Object.assign(p, { activo: false, revisado: true }); });
+    quitar.forEach((q) => { const p = ctx.productos.find((x) => x.id === q); if (p) Object.assign(p, tipo === 'mp' ? { materia_prima_id: Number(id), revisado: true } : { activo: false, revisado: true }); });
     await recargarNombres();
   };
   const pintarParecidos = async () => {
@@ -61,7 +62,11 @@ export function seccionProductos(zona, ctx, sigue = () => true) {
   const f = zona.querySelector('#filtros-productos'), z = zona.querySelector('#lista-productos');
   const nombresDe = (clave) => (ctx.nombres || []).filter((n) => n.clave === clave);
   // Catálogo para "Es el mismo que…": artículos del almacén + productos activos (menos el propio)
-  const catalogo = () => [...ctx.articulos.map((a) => ({ clave: `art:${a.id}`, nombre: a.nombre, codigo: a.codigo, detalle: 'almacén', otros: nombresDe(`art:${a.id}`).map((n) => n.nombre) })),
+  let materias = [];
+  if (admin) api.materias().then((m) => { materias = m; }).catch(() => {});
+  const nombreMp = (id) => materias.find((m) => m.id === id)?.nombre || (ctx.nombres || []).find((n) => n.clave === `mp:${id}`)?.nombre_catalogo || 'materia prima';
+  const catalogo = () => [...materias.map((m) => ({ clave: `mp:${m.id}`, nombre: m.nombre, detalle: 'materia prima de planta', otros: nombresDe(`mp:${m.id}`).map((n) => n.nombre) })),
+    ...ctx.articulos.map((a) => ({ clave: `art:${a.id}`, nombre: a.nombre, codigo: a.codigo, detalle: 'almacén', otros: nombresDe(`art:${a.id}`).map((n) => n.nombre) })),
     ...ctx.productos.filter((x) => x.activo !== false).map((x) => ({ clave: `prod:${x.id}`, nombre: x.nombre, codigo: x.codigo, detalle: x.rubro || '', otros: nombresDe(`prod:${x.id}`).map((n) => n.nombre) }))];
   const recargarNombres = async () => { ctx.nombres = await api.nombresProductos(); };
   const pintar = () => {
@@ -74,6 +79,8 @@ export function seccionProductos(zona, ctx, sigue = () => true) {
       <tbody>${lista.map((p) => `<tr data-id="${p.id}" class="${p.activo === false ? 'fila-inactiva' : ''}">
         ${admin ? `<td>${p.activo === false ? '' : `<input type="checkbox" data-marcar ${marcados.has(p.id) ? 'checked' : ''} aria-label="Marcar ${esc(p.nombre)}">`}</td>` : ''}
         <td><input name="nombre" value="${esc(p.nombre)}" ${ctx.puede ? '' : 'disabled'} aria-label="Nombre"><small>${esc(p.codigo || '')} ${p.revisado ? '' : '<span class="estado estado-parcial">Por revisar</span>'}</small>
+          ${p.materia_prima_id ? `<small class="otros-nombres"><span class="estado estado-pagada">Materia prima de planta: ${esc(nombreMp(p.materia_prima_id))}</span>
+            ${admin ? `<button type="button" class="boton-x" data-quitar-mp aria-label="Quitar la relación con la materia prima">×</button>` : ''}</small>` : ''}
           ${nombresDe(`prod:${p.id}`).length ? `<small class="otros-nombres">También se llama: ${nombresDe(`prod:${p.id}`).map((n) => `<span class="etiqueta-nombre">${esc(n.nombre)}${ctx.puede ? ` <button type="button" class="boton-x" data-quitar-nombre="${n.id}" aria-label="Quitar ${esc(n.nombre)}">×</button>` : ''}</span>`).join(' ')}</small>` : ''}
           ${admin && p.activo !== false ? `<div class="relacionar ${p.revisado ? 'oculto' : ''}" data-caja-mismo><input name="mismo" placeholder="${p.revisado ? 'Es repetido de… (busca el que se queda)' : 'Es el mismo que… (busca el producto o artículo)'}" aria-label="Es el mismo que"><button type="button" class="boton boton-chico" data-relacionar>${p.revisado ? 'Juntar' : 'Relacionar'}</button></div>` : ''}
           ${ctx.puede && p.revisado ? '<div class="relacionar oculto" data-caja-nombre><input name="otro_nombre" placeholder="Otro nombre (como viene en la factura)" aria-label="Otro nombre"><button type="button" class="boton boton-chico" data-agregar-nombre>Agregar</button></div>' : ''}</td>
@@ -90,6 +97,11 @@ export function seccionProductos(zona, ctx, sigue = () => true) {
     alElegir: (input, it) => { input.value = it.nombre; input.dataset.clave = it.clave; } });
   z.addEventListener('click', async (ev) => {
     const tr0 = ev.target.closest('tr');
+    if (ev.target.closest('[data-quitar-mp]')) {
+      const p = ctx.productos.find((x) => x.id === Number(tr0.dataset.id));
+      try { await api.quitarMateriaPrimaProducto(p.id); p.materia_prima_id = null; await recargarNombres(); aviso('Ya no está ligado a la materia prima.'); pintar(); } catch (e) { aviso(e.message, 'error'); }
+      return;
+    }
     if (ev.target.closest('[data-repetido]')) { tr0.querySelector('[data-caja-mismo]').classList.remove('oculto'); tr0.querySelector('[name=mismo]').focus(); return; }
     if (ev.target.closest('[data-juntar-marcados]')) return;
     if (ev.target.closest('[data-otro-nombre]')) { tr0.querySelector('[data-caja-nombre]').classList.remove('oculto'); tr0.querySelector('[name=otro_nombre]').focus(); return; }
@@ -108,7 +120,7 @@ export function seccionProductos(zona, ctx, sigue = () => true) {
       if (!i.dataset.clave) return aviso('Elige de la lista con qué producto es el mismo.', 'error');
       if (!confirm(`¿"${p.nombre}" es lo mismo que "${i.value}"? Quedará como otro nombre de ese producto y sus compras se pasan ahí.`)) return;
       try {
-        if (p.revisado) await juntar([p.id], i.dataset.clave);
+        if (p.revisado || i.dataset.clave.startsWith('mp:')) await juntar([p.id], i.dataset.clave);
         else { await api.relacionarProductoCompra(p.id, i.dataset.clave); Object.assign(p, { activo: false, revisado: true }); await recargarNombres(); }
         marcados.delete(p.id); verMarcados();
         aviso(`"${p.nombre}" ahora es otro nombre de "${i.value}".`); pintar();
@@ -134,7 +146,7 @@ export function seccionProductos(zona, ctx, sigue = () => true) {
   });
   const cajaM = zona.querySelector('#juntar-marcados');
   if (cajaM) {
-    autocompletar(cajaM, { selector: '[name=destino_marcados]', fuente: () => catalogo().filter((it) => !marcados.has(Number(it.clave.split(':')[1])) || it.clave.startsWith('art:')),
+    autocompletar(cajaM, { selector: '[name=destino_marcados]', fuente: () => catalogo().filter((it) => !(it.clave.startsWith('prod:') && marcados.has(Number(it.clave.split(':')[1])))),
       alElegir: (input, it) => { input.value = it.nombre; input.dataset.clave = it.clave; } });
     cajaM.querySelector('[data-juntar-marcados]').addEventListener('click', async () => {
       const i = cajaM.querySelector('[name=destino_marcados]');

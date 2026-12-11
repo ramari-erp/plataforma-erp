@@ -51,3 +51,13 @@ set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b1';
 -- ERROR esperado 4: solo el administrador junta productos
 select fusionar_productos_compra(:solda, array[:soldadora]);
 \set ON_ERROR_STOP 1
+-- 0058: producto de compras = materia prima de planta (VIMIFOS 21% = ORTOFOSFATO)
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b1';
+select guardar_compra(jsonb_build_object('fecha', '2026-12-10', 'proveedor_nombre', 'NUTRIENTES DEL BAJIO', 'empresa_factura_id', 1, 'destino', 'planta'),
+  jsonb_build_array(jsonb_build_object('producto_nuevo', 'VIMIFOS 21%', 'cantidad', 1000, 'precio', 18, 'rubro', 'alimento'))) as c3 \gset
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b4';
+select round(sum(importe)) as planta_antes from costos_detalle('2026-12-10', '2026-12-10') where tipo = 'planta' and rubro = 'alimento';
+select relacionar_producto_compra((select id from productos_compra where nombre = 'VIMIFOS 21%'), 'mp:' || (select id from materias_primas where nombre = 'ORTOFOSFATO'));
+select p.activo, m.nombre as materia_prima from productos_compra p join materias_primas m on m.id = p.materia_prima_id where p.nombre = 'VIMIFOS 21%';
+select nombre, nombre_catalogo, clave like 'mp:%' as es_mp from v_nombres_productos where nombre = 'VIMIFOS 21%';
+select count(*) as planta_despues from costos_detalle('2026-12-10', '2026-12-10') where tipo = 'planta' and rubro = 'alimento';

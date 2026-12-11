@@ -66,7 +66,7 @@ export const api = {
   async salir() { sesion = null; }, alCambiarSesion() {},
   async miPerfil() { return window.__perfilPrueba || { id: 'a', nombre: 'Rafael', rol: 'administrador', activo: true, modulos: ['catalogos','planta'], captura: ['catalogos','planta'] }; },
   async modulos() { return [{ codigo: 'avisos', nombre: 'Avisos en Inicio', grupo: 'General' }, { codigo: 'granjas', nombre: 'Granjas y casetas', grupo: 'General' }, { codigo: 'planta', nombre: 'Planta de alimentos', grupo: 'Planta' }, { codigo: 'ventas_huevo', nombre: 'Ventas de huevo', grupo: 'Ventas' }, { codigo: 'ventas_cerdo', nombre: 'Ventas de cerdo', grupo: 'Ventas' }, { codigo: 'cobranza', nombre: 'Cobranza y saldos', grupo: 'Ventas' }]; },
-  async materias() { return [{ id: 1, nombre: 'SORGO' }, { id: 2, nombre: 'PASTA DE SOYA' }, { id: 3, nombre: 'NÚCLEO FINALIZADOR NX' }, { id: 5, nombre: 'Toxad Plus' }, { id: 7, nombre: 'SAL' }]; },
+  async materias() { return [{ id: 1, nombre: 'SORGO' }, { id: 2, nombre: 'PASTA DE SOYA' }, { id: 3, nombre: 'NÚCLEO FINALIZADOR NX' }, { id: 5, nombre: 'Toxad Plus' }, { id: 7, nombre: 'SAL' }, { id: 9, nombre: 'ORTOFOSFATO' }]; },
   async proveedores() { return provs.slice(); },
   async crearProveedor(nombre) { const x = { id: provs.length + 1, nombre }; provs.push(x); return x; },
   async capacidad() { return [

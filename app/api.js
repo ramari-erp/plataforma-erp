@@ -492,7 +492,7 @@ export const api = {
   async productosCompra() {
     const todos = [];
     for (let desde = 0; ; desde += 1000) {
-      const parte = ok(await sb.from('productos_compra').select('id,codigo,nombre,unidad,rubro,articulo_id,revisado,activo').order('nombre').range(desde, desde + 999));
+      const parte = ok(await sb.from('productos_compra').select('id,codigo,nombre,unidad,rubro,articulo_id,materia_prima_id,revisado,activo').order('nombre').range(desde, desde + 999));
       todos.push(...parte);
       if (parte.length < 1000) return todos;
     }
@@ -541,6 +541,7 @@ export const api = {
   async productosParecidos() { return ok(await sb.rpc('productos_parecidos')); },
   async fusionarProductosCompra(conservar, quitar) { return ok(await sb.rpc('fusionar_productos_compra', { p_conservar: conservar, p_quitar: quitar })); },
   async marcarProductosDistintos(a, b) { return ok(await sb.rpc('marcar_productos_distintos', { p_a: a, p_b: b })); },
+  async quitarMateriaPrimaProducto(id) { return ok(await sb.rpc('quitar_materia_prima_producto', { p_producto: id })); },
   async relacionarProductoCompra(nuevo, destino) { return ok(await sb.rpc('relacionar_producto_compra', { p_nuevo: nuevo, p_destino: destino })); },
   async proveedoresCompras() { return ok(await sb.from('proveedores').select('id,nombre,rfc').eq('activo', true).order('nombre')); },
   async guardarCompra(compra, renglones, facturas, id) {
