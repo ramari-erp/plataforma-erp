@@ -9,13 +9,14 @@ export function calcular(r, global) {
   const percepciones = Math.round((n(r.salario_semanal) + r0(n(r.dias_extra) * d) + n(r.domingos) * n(r.tarifa_domingo) + n(r.cargadas) * n(r.tarifa_cargada)
     + n(r.encerradas) * n(r.tarifa_encerrada) + n(r.otros_extras)) * 100) / 100;
   const faltas = r0(n(r.faltas) * d);
-  const deducciones = faltas + n(r.abono_prestamo) + n(r.infonavit) + n(r.otros_descuentos);
-  const neto = percepciones - deducciones;
+  const abono = r.gracia === true || r.gracia === 'true' ? 0 : n(r.abono_prestamo);
+  const deducciones = faltas + abono + n(r.infonavit) + n(r.otros_descuentos);
+  const neto = percepciones - deducciones + n(r.prestamo_nuevo);   // el préstamo nuevo se entrega con la nómina (no es costo)
   const manual = r.tarjeta_manual === '' || r.tarjeta_manual == null ? null : n(r.tarjeta_manual);
   const tarjeta = manual ?? (r.fiscal_modo === 'monto' ? n(r.fiscal_monto)
     : r.fiscal_modo === 'pct' ? r0(percepciones * n(r.fiscal_pct) / 100)
       : r.fiscal_modo === 'global' ? r0(percepciones * n(global) / 100) : 0);
-  return { percepciones, faltasImporte: faltas, deducciones, neto, tarjeta, efectivo: r0(neto - tarjeta), costo: percepciones - faltas,
+  return { percepciones, faltasImporte: faltas, abono, deducciones, neto, tarjeta, efectivo: r0(neto - tarjeta), costo: percepciones - faltas,
     extras: percepciones - n(r.salario_semanal) };
 }
 

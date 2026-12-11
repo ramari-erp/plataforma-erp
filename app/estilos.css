@@ -411,3 +411,26 @@ input.sin-elegir { border-color: var(--alerta); box-shadow: 0 0 0 1px var(--aler
 }
 .tabla-nomina .fila-grupo td:nth-child(2) { background: var(--fondo); }
 @media print { body.imprimiendo { background: #fff; } }
+/* Nómina: tabla con encabezado fijo y su propia barra horizontal (siempre visible dentro de la pantalla) */
+.nomina-desplazar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.nomina-desplazar small { color: var(--texto-suave); }
+.tabla-nomina-caja { overflow: auto; max-height: calc(100vh - 170px); border: 1px solid var(--borde); border-radius: 8px; margin-top: 6px; }
+.tabla-nomina-caja .tabla-nomina { border-collapse: separate; border-spacing: 0; }
+.tabla-nomina thead th { position: sticky; top: 0; z-index: 2; background: var(--superficie); box-shadow: inset 0 -1px 0 var(--borde); white-space: normal; min-width: 64px; vertical-align: bottom; }
+.tabla-nomina thead th:nth-child(2) { left: 0; z-index: 3; }
+.tabla-nomina .col-prestamo { background: var(--fondo); }
+.tabla-nomina td.centro { text-align: center; }
+.tabla-nomina-caja::-webkit-scrollbar { height: 14px; width: 12px; }
+.tabla-nomina-caja::-webkit-scrollbar-thumb { background: var(--texto-suave); border-radius: 7px; border: 3px solid var(--superficie); }
+.kpi-ancho small { display: block; line-height: 1.5; }
+@media print {
+  .etiquetas { display: block; }
+  .etiqueta { width: 3in; height: 2in; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; align-items: center;
+    text-align: center; font-weight: 700; break-after: page; overflow: hidden; padding: 0 .1in; }
+  .etiqueta:last-child { break-after: auto; }
+  .etiqueta p { margin: 0 0 .06in; line-height: 1.05; }
+  .etq-numero { font-size: 40pt; }
+  .etq-puesto, .etq-nombre { font-size: 18pt; }
+}
+@media print { .etiqueta { color: #000 !important; background: #fff !important; border-radius: 0; } }
+.kpi-ancho small b { font-size: 1rem; display: inline; }

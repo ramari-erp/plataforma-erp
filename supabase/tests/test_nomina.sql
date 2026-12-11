@@ -57,3 +57,28 @@ select actividad, granja, tipo, rubro, importe from costos_detalle('2026-11-30',
 select count(*) as hoja_nomina from json_array_elements(respaldo_mes('2026-12-01', '2026-12-31')->'Nómina');
 select reabrir_nomina(:nom);
 select estado from nominas;
+-- 0053: razón social, préstamo nuevo en la semana y gracia
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a1';
+select guardar_grupo_nomina(jsonb_build_object('nombre', 'Palenque', 'destino', 'granja', 'granja_id', :palenque, 'area', 'cerdos', 'empresa_factura_id', 1), :g_pal);
+select guardar_empleado(jsonb_build_object('numero', 28, 'nombre', 'Miguel García', 'grupo_id', :g_pal, 'salario_semanal', 4100, 'dado_alta', true), :e_b);
+select numero, razon_social, dado_alta from v_empleados where numero in (26, 28) order by numero;
+select crear_nomina('2026-12-07') as nom2 \gset
+select numero, razon_social, dado_alta, abono_prestamo from nomina_renglones where nomina_id = :nom2 and numero in (26, 28) order by numero;
+\set ON_ERROR_STOP 0
+-- ERROR esperado 6: préstamo nuevo sin semanas
+select guardar_nomina(:nom2, null, jsonb_build_array(jsonb_build_object('empleado_id', :e_b, 'prestamo_nuevo', 1000)));
+\set ON_ERROR_STOP 1
+-- Miguel pide 1,000 a pagar en 4 semanas con 1 de gracia; Juan no abona esta semana (gracia)
+select guardar_nomina(:nom2, null, jsonb_build_array(
+  jsonb_build_object('empleado_id', :e_b, 'prestamo_nuevo', 1000, 'prestamo_semanas', 4, 'prestamo_gracia', 1),
+  jsonb_build_object('empleado_id', :e_a, 'abono_prestamo', 400, 'gracia', true, 'tarjeta_manual', 2000)));
+select numero, abono_prestamo, prestamo_nuevo, neto, efectivo, costo from nomina_renglones where nomina_id = :nom2 and numero in (26, 28) order by numero;
+select aplicar_nomina(:nom2);
+select nombre, monto, abono_semanal, semanas, inicio_descuento, saldo from v_prestamos_nomina where nomina_id = :nom2;
+select crear_nomina('2026-12-14') as nom3 \gset
+select numero, abono_prestamo from nomina_renglones where nomina_id = :nom3 and numero in (26, 28) order by numero;
+select crear_nomina('2026-12-21') as nom4 \gset
+select numero, abono_prestamo from nomina_renglones where nomina_id = :nom4 and numero in (26, 28) order by numero;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a4';
+select reabrir_nomina(:nom2);
+select count(*) as prestamos_de_la_semana from prestamos_nomina where nomina_id = :nom2;

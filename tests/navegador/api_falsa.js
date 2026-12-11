@@ -40,7 +40,7 @@ export const api = {
   async guardarGrupoNomina(p, id) { window.__grupoNomina = { p, id }; return 4; },
   async empleados() { return [
     { id: 11, numero: 26, nombre: 'JUAN LUIS FRANCO DE LA MORA', puesto: 'ENC. GESTACION', grupo_id: 1, grupo: 'PALENQUE', grupo_orden: 1, destino: null, destino_costo: 'granja', granja_costo: 'Palenque', area_costo: 'cerdos',
-      salario_semanal: 5000, fiscal_modo: 'monto', fiscal_monto: 2471, infonavit_semanal: 399, fecha_alta: '2026-01-01', activo: true, saldo_prestamos: 1500 },
+      salario_semanal: 5000, fiscal_modo: 'monto', fiscal_monto: 2471, infonavit_semanal: 399, fecha_alta: '2026-01-01', activo: true, saldo_prestamos: 1500, razon_social: 'Pecuaria Real Victoria', dado_alta: true },
     { id: 12, numero: 28, nombre: 'MIGUEL GARCIA CABRERA', puesto: 'MATERNIDAD', grupo_id: 1, grupo: 'PALENQUE', grupo_orden: 1, destino: null, destino_costo: 'granja', granja_costo: 'Palenque', area_costo: 'cerdos',
       salario_semanal: 4100, fiscal_modo: 'nada', infonavit_semanal: 0, fecha_alta: '2026-01-01', activo: true, saldo_prestamos: 0 },
     { id: 13, numero: 16, nombre: 'CECILIA GARCIA ABARCA', puesto: 'ADMON PRODUCCION', grupo_id: 2, grupo: 'OFICINA', grupo_orden: 2, destino: null, destino_costo: 'granja', granja_costo: 'Ramari', area_costo: 'oficina',
@@ -53,9 +53,9 @@ export const api = {
   async nominas() { return [{ id: 7, semana: 49, anio: 2026, fecha_inicio: '2026-11-30', fecha_fin: '2026-12-06', estado: 'aplicada', empleados: 3, percepciones: 13200, tarjeta: 5751, efectivo: 6820, abonos: 500, costo: 13200 }]; },
   async nominaDeSemana(inicio) { return window.__sinNomina ? null : { id: 8, semana: 50, anio: 2026, fecha_inicio: inicio, fecha_fin: inicio, estado: window.__nomAplicada ? 'aplicada' : 'borrador', fiscal_pct_global: 80 }; },
   async renglonesNomina() { const base = { tarifa_domingo: 90, tarifa_cargada: 50, tarifa_encerrada: 25, faltas: 0, dias_extra: 0, domingos: 0, cargadas: 0, encerradas: 0, otros_extras: 0, otros_descuentos: 0, abono_prestamo: 0, infonavit: 0 };
-    return [{ ...base, empleado_id: 11, numero: 26, nombre: 'JUAN LUIS FRANCO DE LA MORA', puesto: 'ENC. GESTACION', grupo: 'PALENQUE', grupo_orden: 1, salario_semanal: 5000, fiscal_modo: 'monto', fiscal_monto: 2471, infonavit: 399, abono_prestamo: 500 },
-      { ...base, empleado_id: 12, numero: 28, nombre: 'MIGUEL GARCIA CABRERA', puesto: 'MATERNIDAD', grupo: 'PALENQUE', grupo_orden: 1, salario_semanal: 4100, fiscal_modo: 'nada' },
-      { ...base, empleado_id: 13, numero: 16, nombre: 'CECILIA GARCIA ABARCA', puesto: 'ADMON PRODUCCION', grupo: 'OFICINA', grupo_orden: 2, salario_semanal: 4100, fiscal_modo: 'global', infonavit: 230 }]; },
+    return [{ ...base, empleado_id: 11, numero: 26, nombre: 'JUAN LUIS FRANCO DE LA MORA', puesto: 'ENC. GESTACION', grupo: 'PALENQUE', grupo_orden: 1, salario_semanal: 5000, fiscal_modo: 'monto', fiscal_monto: 2471, infonavit: 399, abono_prestamo: 500, razon_social: 'Pecuaria Real Victoria', dado_alta: true },
+      { ...base, empleado_id: 12, numero: 28, nombre: 'MIGUEL GARCIA CABRERA', puesto: 'MATERNIDAD', grupo: 'PALENQUE', grupo_orden: 1, salario_semanal: 4100, fiscal_modo: 'nada', razon_social: 'Pecuaria Real Victoria' },
+      { ...base, empleado_id: 13, numero: 16, nombre: 'CECILIA GARCIA ABARCA', puesto: 'ADMON PRODUCCION', grupo: 'OFICINA', grupo_orden: 2, salario_semanal: 4100, fiscal_modo: 'global', infonavit: 230, razon_social: 'Maront', dado_alta: true }]; },
   async crearNomina(inicio) { window.__crear = inicio; window.__sinNomina = false; return 8; },
   async guardarNomina(id, global, renglones) { window.__nomina = { id, global, renglones }; return renglones.length; },
   async quitarDeNomina(id, e) { window.__quitado = e; },

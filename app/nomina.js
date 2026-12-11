@@ -31,9 +31,9 @@ export function pantallaNomina(cont, seccion) {
   cargando(z);
   (async () => {
     try {
-      const [config, grupos, granjas] = await Promise.all([api.nominaConfig(), api.gruposNomina(), api.granjas()]);
+      const [config, grupos, granjas, empresas] = await Promise.all([api.nominaConfig(), api.gruposNomina(), api.granjas(), api.empresasFactura()]);
       if (!vivo) return;
-      const ctx = { config, grupos, granjas: granjas.filter((g) => g.activa !== false), puede: sesion.puedeCapturar('nomina'), admin: sesion.esAdmin() };
+      const ctx = { config, grupos, empresas, granjas: granjas.filter((g) => g.activa !== false), puede: sesion.puedeCapturar('nomina'), admin: sesion.esAdmin() };
       if (actual === 'semana') limpiar = seccionSemana(z, ctx, params.get('inicio'));
       else if (actual === 'empleados') empleados(z, ctx);
       else if (actual === 'prestamos') prestamos(z, ctx);
@@ -76,6 +76,8 @@ function empleados(z, ctx) {
           <label>Sueldo semanal<input type="number" name="salario_semanal" min="0" step="0.01" required><small id="diario-emp"></small></label>
           <label>Fecha de alta<input type="date" name="fecha_alta" value="${hoy()}"></label>
           <label>Infonavit semanal<input type="number" name="infonavit_semanal" min="0" step="0.01" value="0"></label>
+          <label>Razón social<select name="empresa_factura_id">${opciones(ctx.empresas.map((x) => [x.id, x.nombre]), '', 'La de su grupo')}</select></label>
+          <label class="permiso"><input type="checkbox" name="dado_alta"> Dado de alta (IMSS) en esa razón social</label>
           <label>Parte fiscal (tarjeta)<select name="fiscal_modo">${opciones(MODOS_FISCAL, 'global')}</select></label>
           <label class="f-pct">% a tarjeta<input type="number" name="fiscal_pct" min="0" max="100" step="0.5"></label>
           <label class="f-monto">Monto fijo a tarjeta<input type="number" name="fiscal_monto" min="0" step="1"></label>
@@ -88,6 +90,7 @@ function empleados(z, ctx) {
       </form></details>` : ''}
     <div class="filtros margen-arriba">
       <label>Grupo<select id="f-grupo"><option value="">Todos</option>${ctx.grupos.map((g) => `<option value="${g.id}">${esc(g.nombre)}</option>`).join('')}</select></label>
+      <label>Razón social<select id="f-razon"><option value="">Todas</option>${ctx.empresas.map((x) => `<option>${esc(x.nombre)}</option>`).join('')}<option>Sin razón social</option></select></label>
       <label>Buscar<input id="f-buscar" placeholder="Nombre, número o puesto"></label>
       <label class="permiso"><input type="checkbox" id="f-bajas"> Ver bajas</label>
     </div>
@@ -95,15 +98,15 @@ function empleados(z, ctx) {
   const zl = z.querySelector('#lista-empleados');
   const f = z.querySelector('#form-empleado');
   const pintar = () => {
-    const g = z.querySelector('#f-grupo').value, b = z.querySelector('#f-buscar').value.trim().toLowerCase(), bajas = z.querySelector('#f-bajas').checked;
-    const ver = lista.filter((e) => (bajas || e.activo) && (!g || String(e.grupo_id) === g)
+    const g = z.querySelector('#f-grupo').value, b = z.querySelector('#f-buscar').value.trim().toLowerCase(), bajas = z.querySelector('#f-bajas').checked, rz = z.querySelector('#f-razon').value;
+    const ver = lista.filter((e) => (bajas || e.activo) && (!g || String(e.grupo_id) === g) && (!rz || (e.razon_social || 'Sin razón social') === rz)
       && (!b || e.nombre.toLowerCase().includes(b) || String(e.numero) === b || (e.puesto || '').toLowerCase().includes(b)));
     const total = ver.filter((e) => e.activo).reduce((s, e) => s + Number(e.salario_semanal), 0);
     zl.innerHTML = `<p class="nota">${ver.length} empleado(s) · sueldos semanales de los activos ${pesos(total)}</p>
-      <div class="tabla-scroll"><table id="tabla-empleados"><thead><tr><th>No.</th><th>Nombre</th><th>Grupo</th><th class="num">Sueldo</th><th>Tarjeta</th>
+      <div class="tabla-scroll"><table id="tabla-empleados"><thead><tr><th>No.</th><th>Nombre</th><th>Grupo</th><th>Razón social</th><th class="num">Sueldo</th><th>Tarjeta</th>
         <th class="num">Infonavit</th><th class="num">Debe</th><th>Costo a</th>${ctx.puede ? '<th></th>' : ''}</tr></thead>
       <tbody>${ver.map((e) => `<tr class="${e.activo ? '' : 'fila-baja'}"><td>${e.numero ?? ''}</td><td>${esc(e.nombre)}<small>${esc(e.puesto || '')}${e.activo ? '' : ` · baja ${fmt.fecha(e.fecha_baja)}`}</small></td>
-        <td>${esc(e.grupo)}</td><td class="num">${pesos(e.salario_semanal)}</td><td>${esc(textoFiscal(e, ctx.config?.fiscal_pct_global))}</td>
+        <td>${esc(e.grupo)}</td><td>${esc(e.razon_social || '—')}<small>${e.dado_alta ? 'Dado de alta' : 'Sin alta'}</small></td><td class="num">${pesos(e.salario_semanal)}</td><td>${esc(textoFiscal(e, ctx.config?.fiscal_pct_global))}</td>
         <td class="num">${Number(e.infonavit_semanal) ? pesos(e.infonavit_semanal) : ''}</td><td class="num">${Number(e.saldo_prestamos) ? pesos(e.saldo_prestamos) : ''}</td>
         <td>${esc(textoDestino(e.destino_costo, e.granja_costo, e.area_costo, e.etiqueta_costo))}${e.destino ? ' <small>(propio)</small>' : ''}</td>
         ${ctx.puede ? `<td><button type="button" class="boton boton-chico" data-editar="${e.id}">Editar</button></td>` : ''}</tr>`).join('')}</tbody></table></div>`;
@@ -112,7 +115,7 @@ function empleados(z, ctx) {
     cargando(zl);
     try { lista = await api.empleados(); pintar(); } catch (e) { errorEn(zl, e); }
   };
-  ['#f-grupo', '#f-bajas'].forEach((s) => z.querySelector(s).addEventListener('change', pintar));
+  ['#f-grupo', '#f-bajas', '#f-razon'].forEach((s) => z.querySelector(s).addEventListener('change', pintar));
   z.querySelector('#f-buscar').addEventListener('input', pintar);
   if (f) {
     const verFiscal = () => {
@@ -134,6 +137,7 @@ function empleados(z, ctx) {
       const e = lista.find((x) => String(x.id) === b.dataset.editar); editando = e;
       ['numero', 'nombre', 'puesto', 'grupo_id', 'salario_semanal', 'fecha_alta', 'infonavit_semanal', 'fiscal_modo', 'fiscal_pct', 'fiscal_monto', 'notas', 'etiqueta']
         .forEach((k) => { f[k].value = e[k] ?? ''; });
+      f.empresa_factura_id.value = e.empresa_factura_id || ''; f.dado_alta.checked = !!e.dado_alta;
       f.destino.value = e.destino || ''; f.granja_id.value = e.granja_id || ''; f.area.value = e.area || '';
       f.activo.checked = e.activo; f.querySelector('.e-activo').classList.remove('oculto');
       f.destino.dispatchEvent(new Event('change')); verFiscal();
@@ -145,7 +149,8 @@ function empleados(z, ctx) {
       ev.preventDefault();
       const b = f.querySelector('button[type=submit]'); b.disabled = true;
       const p = Object.fromEntries(['numero', 'nombre', 'puesto', 'grupo_id', 'salario_semanal', 'fecha_alta', 'infonavit_semanal', 'fiscal_modo', 'fiscal_pct',
-        'fiscal_monto', 'destino', 'granja_id', 'area', 'etiqueta', 'notas'].map((k) => [k, f[k].value]));
+        'fiscal_monto', 'destino', 'granja_id', 'area', 'etiqueta', 'notas', 'empresa_factura_id'].map((k) => [k, f[k].value]));
+      p.dado_alta = f.dado_alta.checked;
       if (editando) p.activo = f.activo.checked;
       try { await api.guardarEmpleado(p, editando?.id); aviso(editando ? 'Empleado actualizado.' : 'Empleado agregado. Entra a la nómina de su semana de alta.'); limpiarForm(); cargar(); }
       catch (e) { aviso(e.message, 'error'); } finally { b.disabled = false; }
@@ -163,7 +168,9 @@ function prestamos(z, ctx) {
         <label class="ancho2">Empleado<input name="empleado" list="dl-empleados" required placeholder="Número o nombre"></label>
         <label>Fecha<input type="date" name="fecha" value="${hoy()}" required></label>
         <label>Monto<input type="number" name="monto" min="1" step="1" required></label>
+        <label>En cuántas semanas<input type="number" name="semanas" min="1" step="1"><small>Calcula el abono.</small></label>
         <label>Abono semanal<input type="number" name="abono_semanal" min="1" step="1" required><small>Se sugiere cada semana; en la nómina se puede cambiar.</small></label>
+        <label>Empieza a descontar<input type="date" name="inicio_descuento"><small>Vacío = desde la próxima nómina. Sirve para dar semanas de gracia.</small></label>
         <label class="ancho2">Notas<input name="notas" maxlength="200"></label>
       </div><datalist id="dl-empleados"></datalist>
       <button class="boton boton-primario" type="submit">Guardar préstamo</button></form>` : ''}
@@ -177,7 +184,7 @@ function prestamos(z, ctx) {
       <div class="tabla-scroll"><table id="tabla-prestamos"><thead><tr><th>Empleado</th><th>Fecha</th><th class="num">Monto</th><th class="num">Abono semanal</th>
         <th class="num">Pagado</th><th class="num">Saldo</th><th>Notas</th>${ctx.puede ? '<th></th>' : ''}</tr></thead>
       <tbody>${ver.map((p) => `<tr><td>${p.numero ?? ''} · ${esc(p.nombre)}<small>${esc(p.grupo)}</small></td><td>${fmt.fecha(p.fecha)}</td><td class="num">${pesos(p.monto)}</td>
-        <td class="num">${pesos(p.abono_semanal)}</td><td class="num">${pesos(p.pagado)}</td><td class="num"><b>${pesos(p.saldo)}</b></td><td>${esc(p.notas || '')}</td>
+        <td class="num">${pesos(p.abono_semanal)}<small>${p.semanas ? `${p.semanas} semanas` : ''}${p.inicio_descuento ? ` · desde ${fmt.fecha(p.inicio_descuento)}` : ''}</small></td><td class="num">${pesos(p.pagado)}</td><td class="num"><b>${pesos(p.saldo)}</b></td><td>${esc(p.notas || '')}</td>
         ${ctx.puede ? `<td>${Number(p.pagado) ? '' : `<button type="button" class="boton boton-chico" data-cancelar="${p.id}">Cancelar</button>`}</td>` : ''}</tr>`).join('')}</tbody></table></div>`
       : '<p class="vacio">Sin préstamos por cobrar.</p>';
   };
@@ -196,6 +203,9 @@ function prestamos(z, ctx) {
     if (!confirm(`¿Cancelar el préstamo de ${p.nombre} por ${pesos(p.monto)}?`)) return;
     try { await api.guardarPrestamoNomina({ ...p, cancelado: true }, p.id); aviso('Préstamo cancelado.'); cargar(); } catch (e) { aviso(e.message, 'error'); }
   });
+  f?.addEventListener('input', (ev) => {
+    if (['monto', 'semanas'].includes(ev.target.name) && Number(f.semanas.value) > 0 && Number(f.monto.value) > 0) f.abono_semanal.value = Math.ceil(Number(f.monto.value) / Number(f.semanas.value));
+  });
   f?.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const texto = f.empleado.value.trim(), numero = Number(texto.split('·')[0]);
@@ -203,7 +213,8 @@ function prestamos(z, ctx) {
     if (!e) return aviso('Elige el empleado de la lista.', 'error');
     const b = f.querySelector('button[type=submit]'); b.disabled = true;
     try {
-      await api.guardarPrestamoNomina({ empleado_id: e.id, fecha: f.fecha.value, monto: f.monto.value, abono_semanal: f.abono_semanal.value, notas: f.notas.value });
+      await api.guardarPrestamoNomina({ empleado_id: e.id, fecha: f.fecha.value, monto: f.monto.value, abono_semanal: f.abono_semanal.value, notas: f.notas.value,
+        semanas: f.semanas.value, inicio_descuento: f.inicio_descuento.value });
       aviso(`Préstamo a ${e.nombre} guardado.`); f.reset(); f.fecha.value = hoy(); cargar();
     } catch (er) { aviso(er.message, 'error'); } finally { b.disabled = false; }
   });
@@ -227,6 +238,7 @@ function gruposYTarifas(z, ctx) {
       <form class="formulario" id="form-grupo" autocomplete="off"><div class="rejilla">
         <label class="ancho2">Nombre<input name="nombre" required maxlength="60"></label>
         <label>Orden en la nómina<input type="number" name="orden" min="0" step="1"></label>
+        <label>Razón social de sus empleados<select name="empresa_factura_id">${opciones(ctx.empresas.map((x) => [x.id, x.nombre]), '', 'Sin definir')}</select></label>
         ${camposDestino({}, ctx, false)}
         <label>Domingo propio<input type="number" name="tarifa_domingo" min="0" step="1" placeholder="El general"></label>
         <label>Cargada propia<input type="number" name="tarifa_cargada" min="0" step="1" placeholder="La general"></label>
@@ -234,8 +246,8 @@ function gruposYTarifas(z, ctx) {
         <label class="permiso g-activo oculto"><input type="checkbox" name="activo" checked> Activo</label>
       </div><button class="boton boton-primario" type="submit">Guardar grupo</button>
       <button class="boton oculto" type="button" id="btn-cancelar-grupo">Cancelar edición</button></form></details>` : ''}
-    <div class="tabla-scroll margen-arriba"><table id="tabla-grupos"><thead><tr><th>Grupo</th><th>Costo a</th><th class="num">Domingo</th><th class="num">Cargada</th><th class="num">Encerrada</th>${ctx.puede ? '<th></th>' : ''}</tr></thead>
-      <tbody>${ctx.grupos.map((g) => `<tr class="${g.activo ? '' : 'fila-baja'}"><td>${esc(g.nombre)}</td>
+    <div class="tabla-scroll margen-arriba"><table id="tabla-grupos"><thead><tr><th>Grupo</th><th>Razón social</th><th>Costo a</th><th class="num">Domingo</th><th class="num">Cargada</th><th class="num">Encerrada</th>${ctx.puede ? '<th></th>' : ''}</tr></thead>
+      <tbody>${ctx.grupos.map((g) => `<tr class="${g.activo ? '' : 'fila-baja'}"><td>${esc(g.nombre)}</td><td>${esc(ctx.empresas.find((x) => x.id === g.empresa_factura_id)?.nombre || '—')}</td>
         <td>${esc(textoDestino(g.destino, ctx.granjas.find((x) => x.id === g.granja_id)?.nombre, g.area, g.etiqueta))}</td>
         <td class="num">${pesos(g.tarifa_domingo ?? c.tarifa_domingo)}</td><td class="num">${pesos(g.tarifa_cargada ?? c.tarifa_cargada)}</td><td class="num">${pesos(g.tarifa_encerrada ?? c.tarifa_encerrada)}</td>
         ${ctx.puede ? `<td><button type="button" class="boton boton-chico" data-editar-grupo="${g.id}">Editar</button></td>` : ''}</tr>`).join('')}</tbody></table></div>
@@ -258,7 +270,7 @@ function gruposYTarifas(z, ctx) {
   z.querySelector('#tabla-grupos').addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-editar-grupo]'); if (!b) return;
     const g = ctx.grupos.find((x) => String(x.id) === b.dataset.editarGrupo); editando = g;
-    ['nombre', 'orden', 'destino', 'etiqueta', 'tarifa_domingo', 'tarifa_cargada', 'tarifa_encerrada'].forEach((k) => { f[k].value = g[k] ?? ''; });
+    ['nombre', 'orden', 'destino', 'etiqueta', 'tarifa_domingo', 'tarifa_cargada', 'tarifa_encerrada', 'empresa_factura_id'].forEach((k) => { f[k].value = g[k] ?? ''; });
     f.granja_id.value = g.granja_id || ''; f.area.value = g.area || ''; f.activo.checked = g.activo;
     f.querySelector('.g-activo').classList.remove('oculto'); f.destino.dispatchEvent(new Event('change'));
     z.querySelector('#titulo-grupo').textContent = `Editar ${g.nombre}`; z.querySelector('#btn-cancelar-grupo').classList.remove('oculto');
@@ -267,7 +279,7 @@ function gruposYTarifas(z, ctx) {
   z.querySelector('#btn-cancelar-grupo').onclick = () => gruposYTarifas(z, ctx);
   f.addEventListener('submit', async (ev) => {
     ev.preventDefault();
-    const p = Object.fromEntries(['nombre', 'orden', 'destino', 'granja_id', 'area', 'etiqueta', 'tarifa_domingo', 'tarifa_cargada', 'tarifa_encerrada'].map((k) => [k, f[k].value]));
+    const p = Object.fromEntries(['nombre', 'orden', 'destino', 'granja_id', 'area', 'etiqueta', 'tarifa_domingo', 'tarifa_cargada', 'tarifa_encerrada', 'empresa_factura_id'].map((k) => [k, f[k].value]));
     if (editando) p.activo = f.activo.checked;
     try {
       await api.guardarGrupoNomina(p, editando?.id);

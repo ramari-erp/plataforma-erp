@@ -158,6 +158,12 @@ Todo en español: tablas, columnas, interfaz y mensajes.
   Descuentos (0045): `compras.descuento_pct` = descuento en la factura (baja subtotal antes del IVA, retenciones y COSTO: recibir_compra,
   entradas_granja, costo_crianza, generales usan importe × (1 − descuento_pct/100)); `egreso_aplicaciones.descuento` = pronto pago (saldo =
   total − pagado − descuentos; no cambia el costo). v_compras: descuento_pct, descuento, descuento_pago.
+  Tipo de cambio real (0054): `egreso_aplicaciones.tipo_cambio`. Compra/contrato en USD desde cuenta en pesos: monto en USD × TC = pesos de la cuenta.
+  Materia prima de contrato en USD (`llegadas_mp.tipo_cambio`): monto en pesos, USD = pesos ÷ TC (saldo revisado en USD). Trigger `tc_real` →
+  `ajustar_tc_compra()` / `ajustar_tc_llegada()`: el TC pasa a ser el promedio real de los pagos (original en `tipo_cambio_factura`) y cambia el COSTO
+  (renglones de entradas de almacén + kárdex; `precio_kg` de la llegada → kárdex MP). Borrar el pago regresa el de la factura. `llegadas_por_pagar()`
+  trae `tipo_cambio` y `saldo_usd`. Pantalla de pago: columna "Pesos pagados de verdad" y lectura de varios XML (UUID → `facturas_proveedor`
+  → compra/contrato; folio → llegada) que llena lo que se aplica.
   Berries (0038): `facturar_ventas(numero, empresa, fecha, ventas[])` = una factura para varias ventas (cada venta guarda su parte);
   Cobranza → estado de cuenta "Una factura para varias ventas" y en el pago "Pagar la factura completa".
 - Respaldos (0046, respaldos.js + xlsx.js; menú solo admin y director): `respaldo_mes(desde, hasta)` = JSON con una lista por hoja (ventas,
@@ -187,6 +193,12 @@ Todo en español: tablas, columnas, interfaz y mensajes.
   (costos_detalle, y costo_crianza si es aves de la granja de crianza); `reabrir_nomina()` solo admin. Excel (5 hojas: nómina, resumen, sobres con
   billetes, tarjeta, préstamos) e impresión de sobres y lista de firmas (#zona-impresion + @media print). Arranque: `scripts/generar_nomina_inicial.py
   NOMINA.xlsx salida.sql` (fuera del repo: trae sueldos). La tabla `empleados` vieja de 0001 (vacía) se reemplazó.
+  Ajustes (0053): razón social (`empresa_factura_id`, la del grupo si no tiene) y `dado_alta` por empleado (copiados al renglón; Excel "Tarjeta" por razón
+  social); préstamo nuevo en la semana (`prestamo_nuevo`, `prestamo_semanas`, `prestamo_gracia`): suma al neto/efectivo, no al costo; `aplicar_nomina()`
+  crea el préstamo (`prestamos_nomina.nomina_id`, `inicio_descuento` = fin + 1 + 7 × gracia), `reabrir_nomina()` lo quita si no tiene abonos; `gracia` =
+  sin abono esa semana; el abono se sugiere desde `inicio_descuento`. Pantalla: tabla en caja con encabezado fijo y su propia barra horizontal + botones
+  ◀ ▶ / Captura / Préstamos / Totales. Impresión: etiquetas de sobre 3 × 2 pulg. (número, puesto o grupo, nombre; @page dinámico, como Etiq.docx de RH)
+  y "Excel formato RH" (columnas de Etiq.xlsx: grupo … SUELDO, DIA, EXT O CARG, PRESTAMO … ABONO, DIA, INFONAVIT, TARJETA, TOTAL).
 - Almacenes de planta (`grupos_almacen`): Sorgo (zona roja 4,800 t + 10 t tolvas) y Maíz (zona amarilla 1,350 t + 10 t) separados (0023).
 - Materias primas nuevas: `crear_materia_prima()` (capturista de planta) las deja `revisada = false`; el
   administrador las revisa en Planta → Materias primas. Duplicados por `nombre_normalizado()` (sin acentos).

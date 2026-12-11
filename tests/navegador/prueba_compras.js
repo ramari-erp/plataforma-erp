@@ -90,6 +90,26 @@ const txt2 = async (pg, s) => (await pg.textContent(s)).replace(/\s+/g, ' ').tri
     console.log(nombre, 'pago MP:', await pg.inputValue('#form-pago [name=monto]'), (await pg.textContent('#tabla-aplicar')).includes('SORGO'));
     await scroll('por pagar');
 
+    // Un pago para varias facturas (XML) y una en dólares pagada en pesos
+    const xml = (uuid, total, moneda, folio) => `<?xml version="1.0"?><cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" xmlns:tfd="http://www.sat.gob.mx/TimbreFiscalDigital" Version="4.0" Serie="A" Folio="${folio}" Fecha="2026-12-01T10:00:00" Moneda="${moneda}" SubTotal="${total}" Total="${total}" TipoDeComprobante="I"><cfdi:Emisor Rfc="VNO010101AAA" Nombre="VETERINARIA DEL NORTE"/><cfdi:Receptor Rfc="PRV990101AB1" Nombre="PRV"/><cfdi:Conceptos><cfdi:Concepto Cantidad="1" Descripcion="X" Importe="${total}"/></cfdi:Conceptos><cfdi:Complemento><tfd:TimbreFiscalDigital UUID="${uuid}"/></cfdi:Complemento></cfdi:Comprobante>`;
+    await pg.goto('http://local/#/compras/pagos'); await pg.waitForSelector('#form-pago');
+    await pg.evaluate(() => { window.__egreso = null; });
+    await pg.selectOption('#form-pago [name=cuenta_id]', '2');
+    await pg.setInputFiles('#form-pago [name=xmls]', [
+      { name: 'a.xml', mimeType: 'text/xml', buffer: Buffer.from(xml('aaaa-1111', 3000, 'MXN', '1001')) },
+      { name: 'b.xml', mimeType: 'text/xml', buffer: Buffer.from(xml('bbbb-2222', 500, 'USD', '9')) },
+      { name: 'c.xml', mimeType: 'text/xml', buffer: Buffer.from(xml('cccc-3333', 800, 'MXN', '5')) }]);
+    await pg.waitForSelector('#xml-pago li');
+    console.log(nombre, 'xml leídos:', (await pg.textContent('#xml-pago')).replace(/\s+/g, ' ').trim());
+    console.log(nombre, 'proveedor del xml:', await pg.inputValue('#form-pago [name=proveedor]'), '| pesos visible:', await pg.isVisible('#tabla-aplicar [name=pesos]'));
+    await pg.fill('#tabla-aplicar tr[data-fila="compra_id:10"] [name=pesos]', '9250');
+    await pg.fill('#form-pago [name=monto]', '12250');
+    console.log(nombre, 'resumen USD:', await txt2(pg, '#resumen-pago'), '|', await txt2(pg, '#tabla-aplicar tr[data-fila="compra_id:10"] [data-tc]'));
+    await pg.click('#form-pago button[type=submit]'); await pg.waitForFunction(() => window.__egreso);
+    console.log(nombre, 'pago varias facturas:', JSON.stringify(await pg.evaluate(() => [window.__egreso.e.monto, window.__egreso.aplicaciones])));
+    await scroll('pago xml');
+    await pg.screenshot({ path: `${OUT}/${nombre}-pago-xml.png`, fullPage: true });
+
     // Compra de un servicio: el catálogo filtra al escribir
     await pg.goto('http://local/#/compras/compras'); await pg.waitForSelector('#form-compra'); await pg.waitForSelector('#tabla-compras');
     console.log(nombre, 'botón pagar:', await pg.$$eval('#tabla-compras [data-pagar]', (l) => l.map((x) => x.textContent).join(' | ')));

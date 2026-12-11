@@ -10,6 +10,8 @@ const compras = [
     forma_pago: 'credito', entrega: 'parcial', subtotal: 7000, iva: 640, total: 7640, pagado: 2000, saldo: 5640, estado_pago: 'parcial', dias_sin_pagar: 45, facturas: 'A-1001', n_facturas: 1, n_xml: 1, conceptos: 'SUIGEN PCV 100ML, GUANTES' },
   { id: 8, fecha: dia(-3), proveedor_id: 3, proveedor: 'CONCRETOS RV', razon_social: 'Pecuaria Real Victoria', moneda: 'MXN', destino: 'granja', granja: 'Paraíso', area: null, contrato_id: 1, contrato: '6 planchas de concreto',
     forma_pago: 'credito', entrega: 'llego', subtotal: 200000, iva: 32000, total: 232000, pagado: 0, saldo: 232000, estado_pago: 'pendiente', dias_sin_pagar: 3, facturas: 'C-77', n_facturas: 1, n_xml: 0, conceptos: 'Plancha 1 y 2' },
+  { id: 10, fecha: dia(-20), proveedor_id: 2, proveedor: 'VETERINARIA DEL NORTE', razon_social: 'Pecuaria Real Victoria', moneda: 'USD', tipo_cambio: 20, destino: 'almacen', almacen: 'ALMACÉN CENTRAL',
+    forma_pago: 'credito', entrega: 'llego', subtotal: 500, iva: 0, total: 500, pagado: 0, saldo: 500, estado_pago: 'pendiente', dias_sin_pagar: 20, facturas: 'USA-9', n_facturas: 1, n_xml: 1, conceptos: 'VACUNA IMPORTADA' },
   { id: 9, fecha: dia(-1), proveedor_id: 1, proveedor: 'LANDUS', razon_social: 'Agropecuaria Maront', moneda: 'MXN', destino: 'planta', forma_pago: 'contado', entrega: 'llego',
     subtotal: 1000, iva: 0, total: 1000, pagado: 1000, saldo: 0, estado_pago: 'pagada', dias_sin_pagar: null, facturas: null, n_facturas: 0, n_xml: 0, conceptos: 'Flete' },
 ];
@@ -55,6 +57,7 @@ export const api = {
   async ligasArchivos(bucket, rutas) { return rutas.map(() => 'data:image/gif;base64,R0lGODlhAQABAAAAACw='); },
   async llegadasPorPagar() { return [{ llegada_id: 2, fecha: dia(-6), proveedor_id: 1, proveedor: 'LANDUS', materia_prima: 'SORGO', kg_neto: 30210, precio_kg: 5.12, total: 154675.2, pagado: 50000, saldo: 104675.2, factura: 'A-123', dias: 6 }]; },
   async egresos() { return egresos.slice(); },
+  async facturasPorUuid(u) { w().__uuids = u; return [{ id: 1, uuid: 'AAAA-1111', compra_id: 7, total: 3000, moneda: 'MXN' }, { id: 2, uuid: 'BBBB-2222', compra_id: 10, total: 500, moneda: 'USD' }].filter((x) => u.includes(x.uuid)); },
   async aplicacionesEgreso(id) { return id === 1 ? [{ egreso_id: 1, compra_id: 7, monto: 2000 }] : []; },
   async guardarEgreso(e, aplicaciones, id) { w().__egreso = { e, aplicaciones, id }; return id || 30; },
   async eliminarEgreso(id) { w().__egresoEliminado = id; },

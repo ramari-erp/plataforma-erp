@@ -2,7 +2,7 @@
 -- base_completa.sql — GENERADO por scripts/juntar_base.sh; no editar a mano.
 -- Instala la base completa en un proyecto de Supabase NUEVO (vacío), en un solo paso.
 -- En la base que ya está en uso NO se corre: ahí se siguen corriendo solo las migraciones nuevas.
--- Contiene, en orden: 64 archivos.
+-- Contiene, en orden: 66 archivos.
 -- =====================================================================
 
 -- >>>>>>>>>> migrations/0001_base.sql
@@ -14878,4 +14878,475 @@ do $$ begin
   revoke execute on function guardar_config_nomina(jsonb), guardar_grupo_nomina(jsonb, bigint), guardar_empleado(jsonb, bigint),
     guardar_prestamo_nomina(jsonb, bigint), crear_nomina(date), guardar_nomina(bigint, numeric, jsonb, text), quitar_de_nomina(bigint, bigint),
     aplicar_nomina(bigint), reabrir_nomina(bigint), nomina_capturar() from anon;
+end $$;
+
+-- >>>>>>>>>> migrations/0053_nomina_ajustes.sql
+-- 0053: Nómina, correcciones antes de la primera semana completa.
+--  * Razón social por empleado (la del grupo si no tiene propia) y si está dado de alta: la tarjeta sale de las cuentas de cada razón social.
+--  * Préstamo nuevo dentro de la semana: monto, en cuántas semanas se paga y semanas de gracia antes del primer abono. El monto se paga
+--    con la nómina (suma al neto y al efectivo, NO al costo); al aplicar se crea el préstamo. Reabrir lo quita si aún no tiene abonos.
+--  * Gracia en la semana: un empleado con préstamo puede no abonar esa semana (abono = 0).
+--  * Préstamos: semanas e inicio de descuento; el abono se sugiere solo desde ese inicio.
+
+alter table grupos_nomina add column if not exists empresa_factura_id bigint references empresas_factura(id);
+alter table empleados add column if not exists empresa_factura_id bigint references empresas_factura(id);
+alter table empleados add column if not exists dado_alta boolean not null default false;
+alter table prestamos_nomina add column if not exists semanas int check (semanas > 0);
+alter table prestamos_nomina add column if not exists inicio_descuento date;
+alter table prestamos_nomina add column if not exists nomina_id bigint references nominas(id) on delete cascade;
+alter table nomina_renglones add column if not exists empresa_factura_id bigint references empresas_factura(id);
+alter table nomina_renglones add column if not exists razon_social text;
+alter table nomina_renglones add column if not exists dado_alta boolean not null default false;
+alter table nomina_renglones add column if not exists gracia boolean not null default false;
+alter table nomina_renglones add column if not exists prestamo_nuevo numeric(12,2) not null default 0 check (prestamo_nuevo >= 0);
+alter table nomina_renglones add column if not exists prestamo_semanas int check (prestamo_semanas > 0);
+alter table nomina_renglones add column if not exists prestamo_gracia int not null default 0 check (prestamo_gracia >= 0);
+
+
+create or replace function nomina_calcular(r nomina_renglones, p_global numeric) returns nomina_renglones
+language plpgsql immutable as $$
+declare d numeric := r.salario_semanal / 7; faltas numeric;
+begin
+  if r.gracia then r.abono_prestamo := 0; end if;
+  r.percepciones := round(r.salario_semanal + round(r.dias_extra * d) + r.domingos * r.tarifa_domingo + r.cargadas * r.tarifa_cargada
+                          + r.encerradas * r.tarifa_encerrada + r.otros_extras, 2);
+  faltas := round(r.faltas * d);
+  r.deducciones := round(faltas + r.abono_prestamo + r.infonavit + r.otros_descuentos, 2);
+  r.neto := r.percepciones - r.deducciones + coalesce(r.prestamo_nuevo, 0);   -- el préstamo nuevo se entrega con la nómina
+  r.tarjeta := coalesce(r.tarjeta_manual, case r.fiscal_modo
+                 when 'monto' then coalesce(r.fiscal_monto, 0)
+                 when 'pct' then round(r.percepciones * coalesce(r.fiscal_pct, 0) / 100)
+                 when 'global' then round(r.percepciones * coalesce(p_global, 0) / 100)
+                 else 0 end);
+  r.efectivo := round(r.neto - r.tarjeta);
+  r.costo := r.percepciones - faltas;
+  return r;
+end $$;
+
+create or replace function guardar_grupo_nomina(p jsonb, p_id bigint default null) returns bigint
+language plpgsql security definer set search_path = public as $$
+declare v_id bigint; v_destino text := coalesce(nullif(p->>'destino', ''), 'granja');
+begin
+  if not nomina_capturar() then raise exception 'No tienes permiso para la nómina'; end if;
+  if nullif(trim(p->>'nombre'), '') is null then raise exception 'Falta el nombre del grupo'; end if;
+  if v_destino = 'granja' and nullif(p->>'granja_id', '') is null then raise exception 'Elige la granja del grupo'; end if;
+  if v_destino = 'actividad' and nullif(p->>'area', '') is null then raise exception 'Elige la actividad del grupo'; end if;
+  if p_id is null then
+    insert into grupos_nomina (nombre, destino, granja_id, area, etiqueta, tarifa_domingo, tarifa_cargada, tarifa_encerrada, orden, empresa_factura_id)
+    values (upper(trim(p->>'nombre')), v_destino, case when v_destino = 'granja' then nullif(p->>'granja_id', '')::bigint end,
+            case when v_destino in ('granja', 'actividad') then nullif(p->>'area', '')::area_productiva end, nullif(lower(trim(p->>'etiqueta')), ''),
+            nullif(p->>'tarifa_domingo', '')::numeric, nullif(p->>'tarifa_cargada', '')::numeric, nullif(p->>'tarifa_encerrada', '')::numeric,
+            coalesce(nullif(p->>'orden', '')::int, (select coalesce(max(orden), 0) + 1 from grupos_nomina)), nullif(p->>'empresa_factura_id', '')::bigint)
+    returning id into v_id;
+  else
+    update grupos_nomina set nombre = upper(trim(p->>'nombre')), destino = v_destino,
+           granja_id = case when v_destino = 'granja' then nullif(p->>'granja_id', '')::bigint end,
+           area = case when v_destino in ('granja', 'actividad') then nullif(p->>'area', '')::area_productiva end,
+           etiqueta = nullif(lower(trim(p->>'etiqueta')), ''),
+           tarifa_domingo = nullif(p->>'tarifa_domingo', '')::numeric, tarifa_cargada = nullif(p->>'tarifa_cargada', '')::numeric,
+           tarifa_encerrada = nullif(p->>'tarifa_encerrada', '')::numeric, orden = coalesce(nullif(p->>'orden', '')::int, orden),
+           activo = coalesce((p->>'activo')::boolean, activo), empresa_factura_id = nullif(p->>'empresa_factura_id', '')::bigint
+     where id = p_id returning id into v_id;
+  end if;
+  return v_id;
+end $$;
+
+create or replace function guardar_empleado(p jsonb, p_id bigint default null) returns bigint
+language plpgsql security definer set search_path = public as $$
+declare v_id bigint; v_modo text := coalesce(nullif(p->>'fiscal_modo', ''), 'global'); v_destino text := nullif(p->>'destino', '');
+begin
+  if not nomina_capturar() then raise exception 'No tienes permiso para la nómina'; end if;
+  if nullif(trim(p->>'nombre'), '') is null then raise exception 'Falta el nombre'; end if;
+  if nullif(p->>'grupo_id', '') is null then raise exception 'Elige el grupo de nómina'; end if;
+  if nullif(p->>'salario_semanal', '') is null then raise exception 'Falta el sueldo semanal'; end if;
+  if v_modo = 'pct' and nullif(p->>'fiscal_pct', '') is null then raise exception 'Escribe el %% fiscal del empleado'; end if;
+  if v_modo = 'monto' and nullif(p->>'fiscal_monto', '') is null then raise exception 'Escribe cuánto va a tarjeta'; end if;
+  if v_destino = 'granja' and nullif(p->>'granja_id', '') is null then raise exception 'Elige la granja a la que se carga'; end if;
+  if v_destino = 'actividad' and nullif(p->>'area', '') is null then raise exception 'Elige la actividad a la que se carga'; end if;
+  if exists (select 1 from empleados where numero = nullif(p->>'numero', '')::int and id is distinct from p_id) then
+    raise exception 'Ya hay un empleado con el número %', p->>'numero';
+  end if;
+  if p_id is null then
+    insert into empleados (numero, nombre, puesto, grupo_id, destino, granja_id, area, etiqueta, salario_semanal, fiscal_modo, fiscal_pct, fiscal_monto,
+                           infonavit_semanal, fecha_alta, notas, empresa_factura_id, dado_alta)
+    values (coalesce(nullif(p->>'numero', '')::int, (select coalesce(max(numero), 0) + 1 from empleados)), upper(trim(p->>'nombre')),
+            nullif(upper(trim(p->>'puesto')), ''), (p->>'grupo_id')::bigint, v_destino,
+            case when v_destino = 'granja' then nullif(p->>'granja_id', '')::bigint end,
+            case when v_destino in ('granja', 'actividad') then nullif(p->>'area', '')::area_productiva end, nullif(lower(trim(p->>'etiqueta')), ''),
+            (p->>'salario_semanal')::numeric, v_modo, nullif(p->>'fiscal_pct', '')::numeric, nullif(p->>'fiscal_monto', '')::numeric,
+            coalesce(nullif(p->>'infonavit_semanal', '')::numeric, 0), coalesce(nullif(p->>'fecha_alta', '')::date, current_date), nullif(trim(p->>'notas'), ''),
+            nullif(p->>'empresa_factura_id', '')::bigint, coalesce((p->>'dado_alta')::boolean, false))
+    returning id into v_id;
+  else
+    update empleados set numero = coalesce(nullif(p->>'numero', '')::int, numero), nombre = upper(trim(p->>'nombre')),
+           puesto = nullif(upper(trim(p->>'puesto')), ''), grupo_id = (p->>'grupo_id')::bigint, destino = v_destino,
+           granja_id = case when v_destino = 'granja' then nullif(p->>'granja_id', '')::bigint end,
+           area = case when v_destino in ('granja', 'actividad') then nullif(p->>'area', '')::area_productiva end,
+           etiqueta = nullif(lower(trim(p->>'etiqueta')), ''), salario_semanal = (p->>'salario_semanal')::numeric, fiscal_modo = v_modo,
+           fiscal_pct = nullif(p->>'fiscal_pct', '')::numeric, fiscal_monto = nullif(p->>'fiscal_monto', '')::numeric,
+           infonavit_semanal = coalesce(nullif(p->>'infonavit_semanal', '')::numeric, 0),
+           fecha_alta = coalesce(nullif(p->>'fecha_alta', '')::date, fecha_alta), notas = nullif(trim(p->>'notas'), ''),
+           activo = coalesce((p->>'activo')::boolean, activo), empresa_factura_id = nullif(p->>'empresa_factura_id', '')::bigint,
+           dado_alta = coalesce((p->>'dado_alta')::boolean, dado_alta),
+           fecha_baja = case when coalesce((p->>'activo')::boolean, activo) then null else coalesce(fecha_baja, nullif(p->>'fecha_baja', '')::date, current_date) end,
+           modificado_en = now()
+     where id = p_id returning id into v_id;
+    if v_id is null then raise exception 'No existe ese empleado'; end if;
+  end if;
+  return v_id;
+end $$;
+
+-- Vistas con los datos nuevos (se recrean: cambian sus columnas).
+drop view if exists v_empleados;
+drop view if exists v_prestamos_nomina;
+drop view if exists v_nomina_renglones;
+
+
+create or replace view v_prestamos_nomina with (security_invoker = true) as
+with abonado as (
+  select r.empleado_id, sum(r.abono_prestamo) as total from nomina_renglones r join nominas n on n.id = r.nomina_id
+  where n.estado = 'aplicada' group by 1
+), acum as (
+  select p.*, sum(p.monto) over (partition by p.empleado_id order by p.fecha, p.id) as hasta
+  from prestamos_nomina p where not p.cancelado
+)
+select a.id, a.empleado_id, e.numero, e.nombre, g.nombre as grupo, a.fecha, a.monto, a.abono_semanal, a.notas, a.semanas, a.inicio_descuento, a.nomina_id,
+       least(a.monto, greatest(0, coalesce(ab.total, 0) - (a.hasta - a.monto))) as pagado,
+       a.monto - least(a.monto, greatest(0, coalesce(ab.total, 0) - (a.hasta - a.monto))) as saldo
+from acum a join empleados e on e.id = a.empleado_id join grupos_nomina g on g.id = e.grupo_id
+left join abonado ab on ab.empleado_id = a.empleado_id;
+
+create or replace function guardar_prestamo_nomina(p jsonb, p_id bigint default null) returns bigint
+language plpgsql security definer set search_path = public as $$
+declare v_id bigint;
+begin
+  if not nomina_capturar() then raise exception 'No tienes permiso para la nómina'; end if;
+  if nullif(p->>'empleado_id', '') is null then raise exception 'Elige el empleado'; end if;
+  if coalesce(nullif(p->>'monto', '')::numeric, 0) <= 0 then raise exception 'Escribe el monto del préstamo'; end if;
+  if coalesce(nullif(p->>'abono_semanal', '')::numeric, 0) <= 0 then raise exception 'Escribe el abono semanal'; end if;
+  if p_id is null then
+    insert into prestamos_nomina (empleado_id, fecha, monto, abono_semanal, notas, semanas, inicio_descuento)
+    values ((p->>'empleado_id')::bigint, coalesce(nullif(p->>'fecha', '')::date, current_date), (p->>'monto')::numeric,
+            (p->>'abono_semanal')::numeric, nullif(trim(p->>'notas'), ''), nullif(p->>'semanas', '')::int, nullif(p->>'inicio_descuento', '')::date)
+    returning id into v_id;
+  else
+    update prestamos_nomina set fecha = coalesce(nullif(p->>'fecha', '')::date, fecha), monto = (p->>'monto')::numeric,
+           abono_semanal = (p->>'abono_semanal')::numeric, notas = nullif(trim(p->>'notas'), ''),
+           cancelado = coalesce((p->>'cancelado')::boolean, cancelado),
+           semanas = nullif(p->>'semanas', '')::int, inicio_descuento = nullif(p->>'inicio_descuento', '')::date
+     where id = p_id returning id into v_id;
+  end if;
+  return v_id;
+end $$;
+
+create or replace function crear_nomina(p_inicio date) returns bigint
+language plpgsql security definer set search_path = public as $$
+declare v_id bigint; v_fin date := p_inicio + 6; c nomina_config; v_estado text;
+begin
+  if not nomina_capturar() then raise exception 'No tienes permiso para la nómina'; end if;
+  if p_inicio is null then raise exception 'Elige la semana'; end if;
+  select * into c from nomina_config where id = 1;
+  select id, estado into v_id, v_estado from nominas where fecha_inicio = p_inicio;
+  if v_id is null then
+    if exists (select 1 from nominas where fecha_inicio between p_inicio - 6 and v_fin) then
+      raise exception 'Ya hay una nómina que se cruza con esa semana';
+    end if;
+    insert into nominas (fecha_inicio, fecha_fin, semana, anio, fiscal_pct_global)
+    values (p_inicio, v_fin, extract(week from p_inicio)::int, extract(isoyear from p_inicio)::int, c.fiscal_pct_global)
+    returning id into v_id;
+  elsif v_estado = 'aplicada' then
+    return v_id;
+  end if;
+  insert into nomina_renglones (nomina_id, empleado_id, numero, nombre, puesto, grupo, grupo_orden, destino, granja_id, area, etiqueta,
+                                salario_semanal, fiscal_modo, fiscal_pct, fiscal_monto, tarifa_domingo, tarifa_cargada, tarifa_encerrada,
+                                infonavit, abono_prestamo, empresa_factura_id, razon_social, dado_alta)
+  select v_id, e.id, e.numero, e.nombre, e.puesto, g.nombre, g.orden,
+         coalesce(e.destino, g.destino),
+         case when coalesce(e.destino, g.destino) = 'granja' then coalesce(case when e.destino is not null then e.granja_id end, g.granja_id) end,
+         case when coalesce(e.destino, g.destino) in ('granja', 'actividad') then coalesce(case when e.destino is not null then e.area end, g.area)::text end,
+         coalesce(e.etiqueta, g.etiqueta),
+         e.salario_semanal, e.fiscal_modo, e.fiscal_pct, e.fiscal_monto,
+         coalesce(g.tarifa_domingo, c.tarifa_domingo), coalesce(g.tarifa_cargada, c.tarifa_cargada), coalesce(g.tarifa_encerrada, c.tarifa_encerrada),
+         e.infonavit_semanal,
+         coalesce((select least(sum(p.abono_semanal), sum(p.saldo)) from v_prestamos_nomina p
+                   where p.empleado_id = e.id and p.saldo > 0 and coalesce(p.inicio_descuento, p.fecha) <= v_fin), 0),
+         coalesce(e.empresa_factura_id, g.empresa_factura_id), (select nombre from empresas_factura where id = coalesce(e.empresa_factura_id, g.empresa_factura_id)),
+         e.dado_alta
+  from empleados e join grupos_nomina g on g.id = e.grupo_id
+  where e.activo and e.fecha_alta <= v_fin
+    and not exists (select 1 from nomina_renglones r where r.nomina_id = v_id and r.empleado_id = e.id);
+  update nomina_renglones r set (percepciones, deducciones, neto, tarjeta, efectivo, costo) =
+    (select x.percepciones, x.deducciones, x.neto, x.tarjeta, x.efectivo, x.costo from nomina_calcular(r, (select fiscal_pct_global from nominas where id = v_id)) x)
+  where r.nomina_id = v_id;
+  return v_id;
+end $$;
+
+create or replace function guardar_nomina(p_id bigint, p_global numeric, p_renglones jsonb, p_notas text default null) returns int
+language plpgsql security definer set search_path = public as $$
+declare n int := 0; x jsonb; v_estado text;
+begin
+  if not nomina_capturar() then raise exception 'No tienes permiso para la nómina'; end if;
+  select estado into v_estado from nominas where id = p_id;
+  if v_estado is null then raise exception 'No existe esa nómina'; end if;
+  if v_estado = 'aplicada' then raise exception 'La nómina ya está aplicada; pide al administrador que la reabra para corregirla'; end if;
+  if p_global is not null and (p_global < 0 or p_global > 100) then raise exception 'El %% fiscal debe estar entre 0 y 100'; end if;
+  update nominas set fiscal_pct_global = coalesce(p_global, fiscal_pct_global), notas = coalesce(p_notas, notas) where id = p_id;
+  for x in select * from jsonb_array_elements(coalesce(p_renglones, '[]')) loop
+    update nomina_renglones set
+      faltas = coalesce(nullif(x->>'faltas', '')::numeric, 0), dias_extra = coalesce(nullif(x->>'dias_extra', '')::numeric, 0),
+      domingos = coalesce(nullif(x->>'domingos', '')::int, 0), cargadas = coalesce(nullif(x->>'cargadas', '')::int, 0),
+      encerradas = coalesce(nullif(x->>'encerradas', '')::int, 0), otros_extras = coalesce(nullif(x->>'otros_extras', '')::numeric, 0),
+      concepto = nullif(trim(x->>'concepto'), ''),
+      abono_prestamo = case when coalesce((x->>'gracia')::boolean, false) then 0 else coalesce(nullif(x->>'abono_prestamo', '')::numeric, 0) end,
+      infonavit = coalesce(nullif(x->>'infonavit', '')::numeric, 0), otros_descuentos = coalesce(nullif(x->>'otros_descuentos', '')::numeric, 0),
+      motivo_descuento = nullif(trim(x->>'motivo_descuento'), ''), tarjeta_manual = nullif(x->>'tarjeta_manual', '')::numeric,
+      gracia = coalesce((x->>'gracia')::boolean, false), prestamo_nuevo = coalesce(nullif(x->>'prestamo_nuevo', '')::numeric, 0),
+      prestamo_semanas = nullif(x->>'prestamo_semanas', '')::int, prestamo_gracia = coalesce(nullif(x->>'prestamo_gracia', '')::int, 0)
+    where nomina_id = p_id and empleado_id = (x->>'empleado_id')::bigint;
+    if found then n := n + 1; end if;
+  end loop;
+  if exists (select 1 from nomina_renglones where nomina_id = p_id and prestamo_nuevo > 0 and prestamo_semanas is null) then
+    raise exception 'Escribe en cuántas semanas se paga el préstamo nuevo de %',
+      (select string_agg(nombre, ', ') from nomina_renglones where nomina_id = p_id and prestamo_nuevo > 0 and prestamo_semanas is null);
+  end if;
+  if exists (select 1 from nomina_renglones r where r.nomina_id = p_id and not r.gracia and r.abono_prestamo >
+             coalesce((select sum(p.saldo) from v_prestamos_nomina p where p.empleado_id = r.empleado_id), 0)) then
+    raise exception 'Un abono es mayor que lo que el empleado debe: %',
+      (select string_agg(nombre, ', ') from nomina_renglones r where r.nomina_id = p_id and r.abono_prestamo >
+        coalesce((select sum(p.saldo) from v_prestamos_nomina p where p.empleado_id = r.empleado_id), 0));
+  end if;
+  update nomina_renglones r set (percepciones, deducciones, neto, tarjeta, efectivo, costo) =
+    (select x.percepciones, x.deducciones, x.neto, x.tarjeta, x.efectivo, x.costo from nomina_calcular(r, (select fiscal_pct_global from nominas where id = p_id)) x)
+  where r.nomina_id = p_id;
+  return n;
+end $$;
+
+create or replace function aplicar_nomina(p_id bigint) returns void
+language plpgsql security definer set search_path = public as $$
+declare v_neg text;
+begin
+  if not nomina_capturar() then raise exception 'No tienes permiso para la nómina'; end if;
+  if (select estado from nominas where id = p_id) is distinct from 'borrador' then raise exception 'La nómina no está en borrador'; end if;
+  select string_agg(nombre, ', ') into v_neg from nomina_renglones where nomina_id = p_id and efectivo < 0;
+  if v_neg is not null then raise exception 'Efectivo negativo (la tarjeta es mayor que el neto): %', v_neg; end if;
+  update nominas set estado = 'aplicada', aplicada_por = auth.uid(), aplicada_en = now() where id = p_id;
+  -- préstamos nuevos de la semana: se entregan con esta nómina y se empiezan a descontar después de la gracia
+  insert into prestamos_nomina (empleado_id, fecha, monto, abono_semanal, semanas, inicio_descuento, notas, nomina_id)
+  select r.empleado_id, n.fecha_fin, r.prestamo_nuevo, ceil(r.prestamo_nuevo / r.prestamo_semanas), r.prestamo_semanas,
+         n.fecha_fin + 1 + 7 * r.prestamo_gracia, 'Préstamo en la nómina de la semana ' || n.semana, p_id
+  from nomina_renglones r join nominas n on n.id = r.nomina_id
+  where r.nomina_id = p_id and r.prestamo_nuevo > 0;
+end $$;
+
+create or replace function reabrir_nomina(p_id bigint) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not es_admin() then raise exception 'Solo el administrador reabre una nómina aplicada'; end if;
+  if exists (select 1 from v_prestamos_nomina where nomina_id = p_id and pagado > 0) then
+    raise exception 'Un préstamo dado en esta nómina ya tiene abonos de otras semanas; reabre primero esas semanas';
+  end if;
+  delete from prestamos_nomina where nomina_id = p_id;
+  update nominas set estado = 'borrador', aplicada_por = null, aplicada_en = null where id = p_id;
+end $$;
+
+create or replace view v_empleados with (security_invoker = true) as
+select e.id, e.numero, e.nombre, e.puesto, e.grupo_id, g.nombre as grupo, g.orden as grupo_orden,
+       e.destino, e.granja_id, ge.nombre as granja, e.area::text as area, e.etiqueta,
+       coalesce(e.destino, g.destino) as destino_costo,
+       case when e.destino is null then gg.nombre else ge.nombre end as granja_costo,
+       coalesce(case when e.destino is not null then e.area end, g.area)::text as area_costo,
+       coalesce(e.etiqueta, g.etiqueta) as etiqueta_costo,
+       e.salario_semanal, round(e.salario_semanal / 7, 2) as salario_diario, e.fiscal_modo, e.fiscal_pct, e.fiscal_monto, e.infonavit_semanal,
+       e.fecha_alta, e.fecha_baja, e.activo, e.notas, e.empresa_factura_id, e.dado_alta,
+       coalesce(e.empresa_factura_id, g.empresa_factura_id) as empresa_costo, rs.nombre as razon_social,
+       coalesce((select sum(p.saldo) from v_prestamos_nomina p where p.empleado_id = e.id), 0) as saldo_prestamos
+from empleados e join grupos_nomina g on g.id = e.grupo_id
+left join granjas ge on ge.id = e.granja_id left join granjas gg on gg.id = g.granja_id
+left join empresas_factura rs on rs.id = coalesce(e.empresa_factura_id, g.empresa_factura_id);
+
+create or replace view v_nomina_renglones with (security_invoker = true) as
+select n.semana, n.anio, n.fecha_inicio, n.fecha_fin, n.estado, r.*, g.nombre as granja
+from nomina_renglones r join nominas n on n.id = r.nomina_id left join granjas g on g.id = r.granja_id;
+
+drop view if exists v_nominas;
+create or replace view v_nominas with (security_invoker = true) as
+select n.*, count(r.id) as empleados, coalesce(sum(r.percepciones), 0) as percepciones, coalesce(sum(r.deducciones), 0) as deducciones,
+       coalesce(sum(r.neto), 0) as neto, coalesce(sum(r.tarjeta), 0) as tarjeta, coalesce(sum(r.efectivo), 0) as efectivo,
+       coalesce(sum(r.abono_prestamo), 0) as abonos, coalesce(sum(r.prestamo_nuevo), 0) as prestamos_nuevos, coalesce(sum(r.costo), 0) as costo
+from nominas n left join nomina_renglones r on r.nomina_id = n.id group by n.id;
+
+-- Las semanas que ya estaban en borrador se recalculan con la fórmula nueva.
+update nomina_renglones r set (percepciones, deducciones, neto, tarjeta, efectivo, costo) =
+  (select x.percepciones, x.deducciones, x.neto, x.tarjeta, x.efectivo, x.costo from nomina_calcular(r, n.fiscal_pct_global) x)
+from nominas n where n.id = r.nomina_id and n.estado = 'borrador';
+
+
+-- >>>>>>>>>> migrations/0054_tipo_cambio_pagos.sql
+-- 0054: Compras en dólares pagadas en pesos al tipo de cambio real.
+--  * egreso_aplicaciones.tipo_cambio: pesos por dólar con que se pagó realmente.
+--    Compra o contrato en USD desde una cuenta en pesos: monto en dólares (lo que se liquida) × tipo de cambio = pesos que salen de la cuenta.
+--    Materia prima de contrato en USD (llegadas_mp.tipo_cambio): monto en pesos pagados; dólares que liquida = pesos ÷ tipo de cambio.
+--  * Al pagar, el tipo de cambio de la compra / llegada pasa a ser el real (promedio de sus pagos) y el de la factura queda en
+--    tipo_cambio_factura. Así cambia el COSTO: compras (almacén, granja, planta, generales) y el precio por kg de la materia prima
+--    (el kárdex se recalcula). Si se borra el pago, regresa el de la factura.
+
+alter table egreso_aplicaciones add column if not exists tipo_cambio numeric(12,6) check (tipo_cambio > 0);
+alter table compras add column if not exists tipo_cambio_factura numeric(10,4);
+alter table llegadas_mp add column if not exists tipo_cambio_factura numeric(10,4);
+
+create or replace function ajustar_tc_compra(p_compra bigint) returns void
+language plpgsql security definer set search_path = public as $$
+declare c compras; v_pesos numeric; v_usd numeric; v_nuevo numeric; e record;
+begin
+  select * into c from compras where id = p_compra;
+  if c.id is null or c.moneda <> 'USD' then return; end if;
+  select sum(monto * tipo_cambio), sum(monto) into v_pesos, v_usd from egreso_aplicaciones where compra_id = p_compra and tipo_cambio is not null;
+  v_nuevo := case when coalesce(v_usd, 0) > 0 then round(v_pesos / v_usd, 4) else c.tipo_cambio_factura end;
+  if v_nuevo is null or v_nuevo = c.tipo_cambio then
+    if coalesce(v_usd, 0) = 0 and c.tipo_cambio_factura is not null then update compras set tipo_cambio_factura = null where id = p_compra; end if;
+    return;
+  end if;
+  update compras set tipo_cambio_factura = case when coalesce(v_usd, 0) > 0 then coalesce(tipo_cambio_factura, tipo_cambio) end,
+                     tipo_cambio = v_nuevo
+   where id = p_compra;
+  -- lo que ya entró al almacén cambia de costo
+  for e in select id from entradas_alm where compra_id = p_compra loop
+    update entrada_alm_renglones set costo_unitario = round(costo_unitario * v_nuevo / c.tipo_cambio, 4) where entrada_id = e.id;
+    perform sincronizar_alm('entrada', e.id);
+  end loop;
+end $$;
+
+create or replace function ajustar_tc_llegada(p_llegada bigint) returns void
+language plpgsql security definer set search_path = public as $$
+declare l llegadas_mp; v_pesos numeric; v_usd numeric; v_nuevo numeric;
+begin
+  select * into l from llegadas_mp where id = p_llegada;
+  if l.id is null or l.tipo_cambio is null then return; end if;
+  select sum(monto), sum(monto / tipo_cambio) into v_pesos, v_usd from egreso_aplicaciones where llegada_id = p_llegada and tipo_cambio is not null;
+  v_nuevo := case when coalesce(v_usd, 0) > 0 then round(v_pesos / v_usd, 4) else l.tipo_cambio_factura end;
+  if v_nuevo is null or v_nuevo = l.tipo_cambio then
+    if coalesce(v_usd, 0) = 0 and l.tipo_cambio_factura is not null then update llegadas_mp set tipo_cambio_factura = null where id = p_llegada; end if;
+    return;
+  end if;
+  -- el precio por kg (en pesos) se ajusta al tipo de cambio real; el trigger de la llegada recalcula el kárdex
+  update llegadas_mp set tipo_cambio_factura = case when coalesce(v_usd, 0) > 0 then coalesce(tipo_cambio_factura, tipo_cambio) end,
+                         precio_kg = round(precio_kg * v_nuevo / l.tipo_cambio, 4), tipo_cambio = v_nuevo
+   where id = p_llegada;
+end $$;
+
+create or replace function trg_tc_aplicacion() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare r egreso_aplicaciones := case when tg_op = 'DELETE' then old else new end;
+begin
+  if r.compra_id is not null then perform ajustar_tc_compra(r.compra_id); end if;
+  if r.llegada_id is not null then perform ajustar_tc_llegada(r.llegada_id); end if;
+  if tg_op = 'UPDATE' and old.compra_id is distinct from new.compra_id and old.compra_id is not null then perform ajustar_tc_compra(old.compra_id); end if;
+  if tg_op = 'UPDATE' and old.llegada_id is distinct from new.llegada_id and old.llegada_id is not null then perform ajustar_tc_llegada(old.llegada_id); end if;
+  return null;
+end $$;
+drop trigger if exists tc_real on egreso_aplicaciones;
+create trigger tc_real after insert or update or delete on egreso_aplicaciones for each row execute function trg_tc_aplicacion();
+
+create or replace function guardar_egreso(p jsonb, p_aplicaciones jsonb default '[]', p_id bigint default null) returns bigint
+language plpgsql security definer set search_path = public as $$
+declare v_id bigint := p_id; v_cuenta cuentas_bancarias; v_monto numeric := (p->>'monto')::numeric; v_aplicado numeric; x jsonb;
+        v_saldo numeric; v_moneda text; v_prov bigint; v_desc numeric; v_tc numeric; v_l llegadas_mp;
+begin
+  if not puede_capturar('compras') then raise exception 'No tienes permiso para registrar pagos'; end if;
+  select * into v_cuenta from cuentas_bancarias where id = nullif(p->>'cuenta_id', '')::bigint;
+  if v_cuenta.id is null then raise exception 'Elige la cuenta de la que salió el dinero'; end if;
+  if coalesce(v_monto, 0) <= 0 then raise exception 'Escribe el monto'; end if;
+  if p_id is not null and (select revisado from egresos where id = p_id) and not es_admin() then
+    raise exception 'El dueño ya revisó este pago; solo el administrador lo cambia';
+  end if;
+  -- lo aplicado en la moneda de la cuenta: una compra o contrato en dólares pagado desde pesos trae su tipo de cambio real
+  select coalesce(sum(case when nullif(y->>'llegada_id', '') is null and nullif(y->>'tipo_cambio', '') is not null
+                           then (y->>'monto')::numeric * (y->>'tipo_cambio')::numeric else (y->>'monto')::numeric end), 0)
+    into v_aplicado from jsonb_array_elements(coalesce(p_aplicaciones, '[]')) y;
+  if exists (select 1 from jsonb_array_elements(coalesce(p_aplicaciones, '[]')) y join compras c on c.id = nullif(y->>'compra_id', '')::bigint
+             where c.moneda <> v_cuenta.moneda and nullif(y->>'tipo_cambio', '') is null and coalesce((y->>'monto')::numeric, 0) > 0) then
+    raise exception 'La compra es en dólares y la cuenta en pesos: escribe cuántos pesos se pagaron realmente';
+  end if;
+  if v_aplicado > v_monto + 0.005 then raise exception 'Lo aplicado (%) es más que el pago (%)', v_aplicado, v_monto; end if;
+  if v_aplicado < v_monto - 0.005 and nullif(p->>'categoria_egreso_id', '') is null then
+    raise exception 'Elige la categoría del gasto (lo que no se aplica a compras)';
+  end if;
+  v_prov := case when nullif(p->>'proveedor_id', '') is not null or nullif(trim(p->>'proveedor_nombre'), '') is not null then proveedor_de(p) end;
+  if p_id is null then
+    insert into egresos (fecha, cuenta_id, monto, forma, referencia, proveedor_id, categoria_egreso_id, granja_id, area, familiar_id, beneficiario, notas)
+    values (coalesce(nullif(p->>'fecha', '')::date, current_date), v_cuenta.id, v_monto, coalesce(nullif(p->>'forma', ''), 'transferencia'),
+            nullif(trim(p->>'referencia'), ''), v_prov, nullif(p->>'categoria_egreso_id', '')::bigint, nullif(p->>'granja_id', '')::bigint,
+            nullif(p->>'area', '')::area_productiva, nullif(p->>'familiar_id', '')::bigint, nullif(trim(p->>'beneficiario'), ''), nullif(trim(p->>'notas'), ''))
+    returning id into v_id;
+  else
+    update egresos set fecha = coalesce(nullif(p->>'fecha', '')::date, fecha), cuenta_id = v_cuenta.id, monto = v_monto,
+           forma = coalesce(nullif(p->>'forma', ''), forma), referencia = nullif(trim(p->>'referencia'), ''), proveedor_id = v_prov,
+           categoria_egreso_id = nullif(p->>'categoria_egreso_id', '')::bigint, granja_id = nullif(p->>'granja_id', '')::bigint,
+           area = nullif(p->>'area', '')::area_productiva, familiar_id = nullif(p->>'familiar_id', '')::bigint,
+           beneficiario = nullif(trim(p->>'beneficiario'), ''), notas = nullif(trim(p->>'notas'), '')
+     where id = p_id;
+    if not found then raise exception 'El pago no existe'; end if;
+    delete from egreso_aplicaciones where egreso_id = v_id;
+  end if;
+  for x in select * from jsonb_array_elements(coalesce(p_aplicaciones, '[]')) loop
+    if coalesce((x->>'monto')::numeric, 0) <= 0 then continue; end if;
+    v_tc := nullif(x->>'tipo_cambio', '')::numeric;
+    if v_tc is not null and v_tc <= 0 then raise exception 'El tipo de cambio debe ser mayor que cero'; end if;
+    if nullif(x->>'compra_id', '') is not null then
+      select c.total - coalesce((select sum(a.monto + a.descuento) from egreso_aplicaciones a where a.compra_id = c.id), 0), c.moneda
+        into v_saldo, v_moneda from compras c where c.id = (x->>'compra_id')::bigint;
+    elsif nullif(x->>'llegada_id', '') is not null then
+      select l.total - coalesce((select sum(a.monto) from egreso_aplicaciones a where a.llegada_id = l.id), 0), 'MXN'
+        into v_saldo, v_moneda from llegadas_mp l where l.id = (x->>'llegada_id')::bigint;
+      if v_tc is not null then   -- materia prima de contrato en dólares pagada al tipo de cambio real: se revisa en dólares
+        select * into v_l from llegadas_mp where id = (x->>'llegada_id')::bigint;
+        if v_l.tipo_cambio is null then raise exception 'Esa materia prima no es en dólares: no lleva tipo de cambio'; end if;
+        v_saldo := (v_l.total / v_l.tipo_cambio - coalesce((select sum(a.monto / coalesce(a.tipo_cambio, v_l.tipo_cambio)) from egreso_aplicaciones a
+                                                            where a.llegada_id = v_l.id), 0)) * v_tc;
+      end if;
+    else
+      select ct.monto - coalesce((select sum(a.monto) from egreso_aplicaciones a where a.contrato_id = ct.id), 0)
+                      - coalesce((select sum(a.monto + a.descuento) from egreso_aplicaciones a join compras c on c.id = a.compra_id where c.contrato_id = ct.id), 0), ct.moneda
+        into v_saldo, v_moneda from contratos_proveedor ct where ct.id = (x->>'contrato_id')::bigint;
+    end if;
+    if v_saldo is null then raise exception 'No existe a lo que se aplica el pago'; end if;
+    if v_moneda <> v_cuenta.moneda then
+      if not (v_moneda = 'USD' and v_cuenta.moneda = 'MXN') then raise exception 'La cuenta es en % y la compra en %', v_cuenta.moneda, v_moneda; end if;
+      if v_tc is null then raise exception 'La compra es en dólares y la cuenta en pesos: escribe cuántos pesos se pagaron realmente'; end if;
+    elsif v_tc is not null and nullif(x->>'llegada_id', '') is null then
+      v_tc := null;   -- misma moneda: no hay tipo de cambio que ajustar
+    end if;
+    v_desc := case when nullif(x->>'compra_id', '') is not null then coalesce(nullif(x->>'descuento', '')::numeric, 0) else 0 end;
+    if v_desc < 0 then raise exception 'El descuento no puede ser negativo'; end if;
+    if (x->>'monto')::numeric + v_desc > v_saldo + 0.005 then
+      raise exception 'Se aplica % y solo se deben %', round((x->>'monto')::numeric + v_desc, 2), round(v_saldo, 2);
+    end if;
+    insert into egreso_aplicaciones (egreso_id, compra_id, factura_id, llegada_id, contrato_id, monto, descuento, tipo_cambio)
+    values (v_id, nullif(x->>'compra_id', '')::bigint, nullif(x->>'factura_id', '')::bigint, nullif(x->>'llegada_id', '')::bigint,
+            nullif(x->>'contrato_id', '')::bigint, (x->>'monto')::numeric, v_desc, v_tc);
+  end loop;
+  return v_id;
+end $$;
+
+drop function if exists llegadas_por_pagar(boolean);
+create or replace function llegadas_por_pagar(p_todas boolean default false)
+returns table (llegada_id bigint, fecha date, proveedor_id bigint, proveedor text, materia_prima text, kg_neto numeric, precio_kg numeric,
+               total numeric, pagado numeric, saldo numeric, factura text, nota_id bigint, dias int, tipo_cambio numeric, saldo_usd numeric)
+language sql stable security definer set search_path = public as $$
+  select l.id, l.fecha, l.proveedor_id, p.nombre, m.nombre, l.kg_neto, l.precio_kg, l.total,
+         coalesce(a.pagado, 0), l.total - coalesce(a.pagado, 0), l.factura, l.nota_id, current_date - l.fecha, l.tipo_cambio,
+         case when l.tipo_cambio is not null then round(l.total / l.tipo_cambio - coalesce(a.usd, 0), 2) end
+  from llegadas_mp l join materias_primas m on m.id = l.materia_prima_id left join proveedores p on p.id = l.proveedor_id
+  left join (select x.llegada_id, sum(x.monto) as pagado, sum(x.monto / coalesce(x.tipo_cambio, ll.tipo_cambio)) as usd
+             from egreso_aplicaciones x join llegadas_mp ll on ll.id = x.llegada_id group by 1) a on a.llegada_id = l.id
+  where (puede_ver('compras') or soy_revisor_pagos()) and (p_todas or l.total - coalesce(a.pagado, 0) > 0.005)
+  order by l.fecha, l.id;
+$$;
+
+drop view if exists v_compras_tc;
+create view v_compras_tc with (security_invoker = true) as
+select id as compra_id, tipo_cambio_factura, tipo_cambio as tipo_cambio_real from compras where tipo_cambio_factura is not null;
+
+do $$ begin
+  revoke execute on function ajustar_tc_compra(bigint), ajustar_tc_llegada(bigint) from anon, authenticated;
 end $$;

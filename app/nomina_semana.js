@@ -7,7 +7,9 @@ import { calcular, billetes, textoFiscal, lunesDe, masDias, semanaIso } from './
 // Campos que se capturan en la semana: [campo, encabezado, paso, ancho].
 const CAPTURA = [['faltas', 'Faltas (días)', '0.5'], ['dias_extra', 'Días extra', '0.5'], ['domingos', 'Dom.', '1'], ['cargadas', 'Carg.', '1'],
   ['encerradas', 'Ence.', '1'], ['otros_extras', 'Otros extras $', '1'], ['concepto', 'Concepto', null],
-  ['abono_prestamo', 'Abono préstamo', '1'], ['infonavit', 'Infonavit', '1'], ['otros_descuentos', 'Otros desc. $', '1'], ['motivo_descuento', 'Motivo', null]];
+  ['abono_prestamo', 'Abono préstamo', '1'], ['gracia', 'Sin abono (gracia)', 'check'], ['infonavit', 'Infonavit', '1'], ['otros_descuentos', 'Otros desc. $', '1'],
+  ['motivo_descuento', 'Motivo', null], ['prestamo_nuevo', 'Préstamo nuevo $', '1'], ['prestamo_semanas', 'Pagar en (semanas)', '1'], ['prestamo_gracia', 'Gracia (semanas)', '1']];
+const DINERO = new Set(['otros_extras', 'abono_prestamo', 'infonavit', 'otros_descuentos', 'prestamo_nuevo']);
 const num = (v) => Number(v) || 0;
 const pesos = (v) => fmt.dinero(v).replace('.00', '');
 const fechaCorta = (iso) => fmt.fecha(iso).replace(/ \d{4}$/, '');
@@ -64,6 +66,7 @@ export function seccionSemana(z, ctx, inicioPedido) {
         <div class="kpis kpis-chicos" id="nom-kpis"></div>
         <div class="filtros margen-arriba">
           <label>Grupo<select id="nom-grupo"><option value="">Todos</option>${grupos.map((g) => `<option>${esc(g)}</option>`).join('')}</select></label>
+          <label>Razón social<select id="nom-razon"><option value="">Todas</option>${[...new Set(renglones.map((r) => r.razon_social || 'Sin razón social'))].map((g) => `<option>${esc(g)}</option>`).join('')}</select></label>
           <label>Buscar<input id="nom-buscar" placeholder="Nombre o número"></label>
         </div>
         <div class="acciones-nomina">
@@ -71,31 +74,49 @@ export function seccionSemana(z, ctx, inicioPedido) {
             <button type="button" class="boton boton-primario" id="btn-aplicar-nom">Aplicar nómina</button>
             <button type="button" class="boton boton-chico" id="btn-faltantes">Agregar empleados nuevos</button>` : ''}
           <button type="button" class="boton" id="btn-excel-nom">Descargar Excel</button>
-          <button type="button" class="boton" id="btn-sobres">Imprimir sobres</button>
+          <button type="button" class="boton" id="btn-formato-rh">Excel formato RH</button>
+          <button type="button" class="boton" id="btn-sobres">Imprimir etiquetas de sobres</button>
           <button type="button" class="boton" id="btn-firmas">Imprimir lista de firmas</button>
           ${nom.estado === 'aplicada' && ctx.admin ? '<button type="button" class="boton boton-chico" id="btn-reabrir">Reabrir (administrador)</button>' : ''}
         </div>
         ${nom.estado === 'aplicada' ? '<p class="nota">Aplicada: ya cuenta en costos y en los saldos de préstamos. Para corregirla, el administrador la reabre.</p>' : ''}
       </div>
-      <div class="tabla-scroll margen-arriba"><table class="tabla-nomina" id="tabla-nomina">
-        <thead><tr><th>No.</th><th>Nombre</th><th class="num">Sueldo</th>${CAPTURA.map(([, t]) => `<th class="${t.endsWith('$') || t.startsWith('Abono') || t === 'Infonavit' ? 'num' : ''}">${t}</th>`).join('')}
+      <div class="nomina-desplazar margen-arriba" aria-label="Mover la tabla">
+        <button type="button" class="boton boton-chico" data-mover="-1" aria-label="Columnas a la izquierda">◀ Izquierda</button>
+        <button type="button" class="boton boton-chico" data-ir="inicio">Captura</button>
+        <button type="button" class="boton boton-chico" data-ir="prestamo">Préstamos</button>
+        <button type="button" class="boton boton-chico" data-ir="fin">Totales</button>
+        <button type="button" class="boton boton-chico" data-mover="1" aria-label="Columnas a la derecha">Derecha ▶</button>
+        <small>También con Shift + rueda del mouse.</small></div>
+      <div class="tabla-nomina-caja" id="caja-nomina"><table class="tabla-nomina" id="tabla-nomina">
+        <thead><tr><th>No.</th><th>Nombre</th><th class="num">Sueldo</th>${CAPTURA.map(([k, t, paso]) => `<th class="${paso && paso !== 'check' ? 'num' : ''} ${k.startsWith('prestamo_') ? 'col-prestamo' : ''}">${t}</th>`).join('')}
           <th class="num">Percepciones</th><th class="num">Deducciones</th><th class="num">Neto</th><th class="num">Tarjeta</th><th class="num">Efectivo</th>${editable ? '<th></th>' : ''}</tr></thead>
         <tbody>${grupos.map((g) => `<tr class="fila-grupo" data-grupo-fila="${esc(g)}"><td></td><td>${esc(g)}</td><td colspan="${CAPTURA.length + 6 + (editable ? 1 : 0)}"></td></tr>
           ${renglones.filter((r) => r.grupo === g).map((r) => fila(r, editable, saldoDe(r.empleado_id))).join('')}
           <tr class="fila-subtotal" data-subtotal="${esc(g)}"><td></td><td>Total ${esc(g)}</td><td colspan="${CAPTURA.length + 1}"></td><td class="num" data-t="percepciones"></td>
             <td class="num" data-t="deducciones"></td><td class="num" data-t="neto"></td><td class="num" data-t="tarjeta"></td><td class="num" data-t="efectivo"></td>${editable ? '<td></td>' : ''}</tr>`).join('')}
         </tbody></table></div>`;
-    const tabla = zs.querySelector('#tabla-nomina');
+    const tabla = zs.querySelector('#tabla-nomina'), caja = zs.querySelector('#caja-nomina');
+    zs.querySelector('.nomina-desplazar').addEventListener('click', (ev) => {
+      const m = ev.target.closest('[data-mover]'), ir = ev.target.closest('[data-ir]');
+      if (m) caja.scrollBy({ left: Number(m.dataset.mover) * caja.clientWidth * 0.6, behavior: 'smooth' });
+      if (ir) {
+        const fijo = tabla.querySelector('th:nth-child(2)').offsetWidth + tabla.querySelector('th:nth-child(1)').offsetWidth;
+        const destino = ir.dataset.ir === 'inicio' ? 0 : ir.dataset.ir === 'fin' ? caja.scrollWidth
+          : tabla.querySelector('th.col-prestamo').offsetLeft - fijo;
+        caja.scrollTo({ left: destino, behavior: 'smooth' });
+      }
+    });
     const leer = (r) => {
       const tr = tabla.querySelector(`tr[data-emp="${r.empleado_id}"]`);
       if (!tr || !editable) return r;
       const x = { ...r };
-      CAPTURA.forEach(([k]) => { x[k] = tr.querySelector(`[name=${k}]`).value; });
+      CAPTURA.forEach(([k, , paso]) => { const i = tr.querySelector(`[name=${k}]`); x[k] = paso === 'check' ? i.checked : i.value; });
       x.tarjeta_manual = tr.querySelector('[name=tarjeta_manual]').value;
       return x;
     };
     const recalcular = () => {
-      const tot = { percepciones: 0, deducciones: 0, neto: 0, tarjeta: 0, efectivo: 0, abonos: 0 }, porGrupo = {};
+      const tot = { percepciones: 0, deducciones: 0, neto: 0, tarjeta: 0, efectivo: 0, abonos: 0, prestamos: 0 }, porGrupo = {}, porRazon = {};
       renglones.forEach((r) => {
         const x = leer(r), c = calcular(x, global), tr = tabla.querySelector(`tr[data-emp="${r.empleado_id}"]`);
         ['percepciones', 'deducciones', 'neto', 'efectivo'].forEach((k) => { tr.querySelector(`[data-c=${k}]`).textContent = pesos(c[k]); });
@@ -103,10 +124,13 @@ export function seccionSemana(z, ctx, inicioPedido) {
         if (tj.tagName === 'INPUT') tj.placeholder = pesos(c.tarjeta); else tj.textContent = c.tarjeta ? pesos(c.tarjeta) : '—';
         tr.classList.toggle('fila-error', c.efectivo < 0);
         const abono = tr.querySelector('[name=abono_prestamo]');
-        if (abono) abono.classList.toggle('campo-error', num(abono.value) > saldoDe(r.empleado_id) + 0.001);
+        if (abono) { abono.classList.toggle('campo-error', !x.gracia && num(abono.value) > saldoDe(r.empleado_id) + 0.001); abono.disabled = x.gracia === true; }
+        const sem = tr.querySelector('[name=prestamo_semanas]');
+        if (sem) sem.classList.toggle('campo-error', num(x.prestamo_nuevo) > 0 && !num(sem.value));
         const g = (porGrupo[r.grupo] ||= { percepciones: 0, deducciones: 0, neto: 0, tarjeta: 0, efectivo: 0 });
         ['percepciones', 'deducciones', 'neto', 'tarjeta', 'efectivo'].forEach((k) => { g[k] += c[k]; tot[k] += c[k]; });
-        tot.abonos += num(x.abono_prestamo);
+        tot.abonos += c.abono; tot.prestamos += num(x.prestamo_nuevo);
+        if (c.tarjeta) porRazon[r.razon_social || 'Sin razón social'] = (porRazon[r.razon_social || 'Sin razón social'] || 0) + c.tarjeta;
       });
       Object.entries(porGrupo).forEach(([g, t]) => {
         const tr = [...tabla.querySelectorAll('[data-subtotal]')].find((e) => e.dataset.subtotal === g);
@@ -118,14 +142,15 @@ export function seccionSemana(z, ctx, inicioPedido) {
         <div class="kpi"><span>Percepciones</span><b>${pesos(tot.percepciones)}</b></div>
         <div class="kpi"><span>Tarjeta (fiscal)</span><b>${pesos(tot.tarjeta)}</b></div>
         <div class="kpi"><span>Efectivo en sobres</span><b>${pesos(tot.efectivo)}</b></div>
-        <div class="kpi"><span>Abonos a préstamos</span><b>${pesos(tot.abonos)}</b></div>
+        <div class="kpi"><span>Abonos a préstamos</span><b>${pesos(tot.abonos)}</b>${tot.prestamos ? `<small>préstamos nuevos ${pesos(tot.prestamos)}</small>` : ''}</div>
+        <div class="kpi kpi-ancho"><span>Tarjeta por razón social</span><small>${Object.entries(porRazon).map(([k, v]) => `${esc(k)}: <b>${pesos(v)}</b>`).join('<br>') || '—'}</small></div>
         ${negativos ? `<div class="kpi kpi-alerta"><span>Efectivo negativo</span><b>${negativos}</b><small>la tarjeta es mayor que el neto</small></div>` : ''}`;
       return { tot, negativos };
     };
     const filtrar = () => {
-      const g = zs.querySelector('#nom-grupo').value, b = zs.querySelector('#nom-buscar').value.trim().toLowerCase();
+      const g = zs.querySelector('#nom-grupo').value, b = zs.querySelector('#nom-buscar').value.trim().toLowerCase(), rz = zs.querySelector('#nom-razon').value;
       renglones.forEach((r) => {
-        const ver = (!g || r.grupo === g) && (!b || r.nombre.toLowerCase().includes(b) || String(r.numero) === b);
+        const ver = (!g || r.grupo === g) && (!rz || (r.razon_social || 'Sin razón social') === rz) && (!b || r.nombre.toLowerCase().includes(b) || String(r.numero) === b);
         tabla.querySelector(`tr[data-emp="${r.empleado_id}"]`).classList.toggle('oculto', !ver);
       });
       tabla.querySelectorAll('[data-grupo-fila], [data-subtotal]').forEach((e) => {
@@ -134,6 +159,7 @@ export function seccionSemana(z, ctx, inicioPedido) {
       });
     };
     zs.querySelector('#nom-grupo').addEventListener('change', filtrar);
+    zs.querySelector('#nom-razon').addEventListener('change', filtrar);
     zs.querySelector('#nom-buscar').addEventListener('input', filtrar);
     tabla.addEventListener('input', recalcular);
     zs.querySelector('#nom-global').addEventListener('input', (ev) => { global = num(ev.target.value); recalcular(); });
@@ -170,19 +196,21 @@ export function seccionSemana(z, ctx, inicioPedido) {
       try { await guardar(); await api.quitarDeNomina(nom.id, r.empleado_id); cargar(); } catch (e) { aviso(e.message, 'error'); }
     });
     zs.querySelector('#btn-excel-nom').addEventListener('click', () => descargarExcel(nom, datos(), prestamos, ctx.config));
-    zs.querySelector('#btn-sobres').addEventListener('click', () => imprimir(sobres(nom, datos(), prestamos, ctx.config)));
+    zs.querySelector('#btn-sobres').addEventListener('click', () => imprimir(etiquetas(datos()), '@page { size: 3in 2in; margin: 0; }'));
+    zs.querySelector('#btn-formato-rh').addEventListener('click', () => descargarFormatoRh(nom, datos(), prestamos));
     zs.querySelector('#btn-firmas').addEventListener('click', () => imprimir(firmas(nom, datos())));
   }
 
   function fila(r, editable, saldo) {
     const celda = ([k, , paso]) => {
       const v = r[k] ?? '';
-      if (!editable) return `<td class="${paso ? 'num' : ''}">${paso ? (num(v) ? (k.endsWith('extras') || k.startsWith('abono') || k === 'infonavit' || k === 'otros_descuentos' ? pesos(v) : num(v)) : '') : esc(v)}</td>`;
+      if (!editable) return paso === 'check' ? `<td class="centro">${v ? 'Sí' : ''}</td>` : `<td class="${paso ? 'num' : ''}">${paso ? (num(v) ? (DINERO.has(k) ? pesos(v) : num(v)) : '') : esc(v)}</td>`;
+      if (paso === 'check') return `<td class="centro"><input type="checkbox" name="${k}" ${v ? 'checked' : ''} aria-label="Sin abono esta semana"></td>`;
       return paso ? `<td><input type="number" class="celda-num" name="${k}" min="0" step="${paso}" value="${num(v) || ''}" aria-label="${k}"></td>`
         : `<td><input name="${k}" class="celda-texto" maxlength="120" value="${esc(v)}" aria-label="${k}"></td>`;
     };
     return `<tr data-emp="${r.empleado_id}"><td>${r.numero ?? ''}</td>
-      <td class="nomina-nombre">${esc(r.nombre)}<small>${esc(r.puesto || '')}${r.puesto ? ' · ' : ''}${esc(textoFiscal(r, null))}${saldo ? ` · debe ${pesos(saldo)}` : ''}</small></td>
+      <td class="nomina-nombre">${esc(r.nombre)}<small>${esc(r.puesto || '')}${r.puesto ? ' · ' : ''}${esc(textoFiscal(r, null))}${saldo ? ` · debe ${pesos(saldo)}` : ''}<br>${esc(r.razon_social || 'Sin razón social')}${r.dado_alta ? ' · alta' : ''}</small></td>
       <td class="num">${pesos(r.salario_semanal)}</td>${CAPTURA.map(celda).join('')}
       <td class="num" data-c="percepciones"></td><td class="num" data-c="deducciones"></td><td class="num" data-c="neto"></td>
       <td class="num">${editable ? `<input type="number" class="celda-num" name="tarjeta_manual" data-c="tarjeta" min="0" step="1" value="${r.tarjeta_manual ?? ''}" aria-label="Tarjeta">` : '<span data-c="tarjeta"></span>'}</td>
@@ -199,10 +227,10 @@ function descargarExcel(nom, filas, prestamos, config) {
   const den = config?.denominaciones?.length ? config.denominaciones : [200, 100, 50, 20, 10, 5, 1];
   const orden = [...filas].sort((a, b) => (a.grupo_orden ?? 0) - (b.grupo_orden ?? 0) || (a.numero ?? 0) - (b.numero ?? 0));
   const detalle = orden.map((r) => ({
-    Grupo: r.grupo, 'No.': r.numero, Nombre: r.nombre, Puesto: r.puesto || '', Sueldo: num(r.salario_semanal), Diario: Math.round(num(r.salario_semanal) / 7 * 100) / 100,
+    Grupo: r.grupo, 'No.': r.numero, Nombre: r.nombre, Puesto: r.puesto || '', 'Razón social': r.razon_social || '', 'Dado de alta': r.dado_alta ? 'Sí' : 'No', Sueldo: num(r.salario_semanal), Diario: Math.round(num(r.salario_semanal) / 7 * 100) / 100,
     'Faltas (días)': num(r.faltas), 'Desc. faltas': r.faltasImporte, 'Días extra': num(r.dias_extra), Domingos: num(r.domingos), Cargadas: num(r.cargadas),
     Encerradas: num(r.encerradas), 'Otros extras': num(r.otros_extras), Concepto: r.concepto || '', Percepciones: r.percepciones,
-    'Abono préstamo': num(r.abono_prestamo), Infonavit: num(r.infonavit), 'Otros descuentos': num(r.otros_descuentos), Motivo: r.motivo_descuento || '',
+    'Abono préstamo': r.abono, 'Sin abono (gracia)': r.gracia ? 'Sí' : '', 'Préstamo nuevo': num(r.prestamo_nuevo), Infonavit: num(r.infonavit), 'Otros descuentos': num(r.otros_descuentos), Motivo: r.motivo_descuento || '',
     Deducciones: r.deducciones, Neto: r.neto, Tarjeta: r.tarjeta, Efectivo: r.efectivo, Firma: '',
   }));
   const grupos = [...new Set(orden.map((r) => r.grupo))];
@@ -216,7 +244,10 @@ function descargarExcel(nom, filas, prestamos, config) {
     return { Grupo: r.grupo, 'No.': r.numero, Nombre: r.nombre, Efectivo: r.efectivo, ...Object.fromEntries(b.map(([d, c]) => [`$${d}`, c || ''])), Recibí: '' };
   });
   sobresFilas.push({ Grupo: 'TOTAL', Efectivo: suma(orden.filter((r) => r.efectivo > 0), 'efectivo'), ...Object.fromEntries(den.map((d) => [`$${d}`, totBilletes[d]])) });
-  const tarjeta = orden.filter((r) => r.tarjeta > 0).map((r) => ({ 'No.': r.numero, Nombre: r.nombre, Grupo: r.grupo, Tarjeta: r.tarjeta }));
+  const razones = [...new Set(orden.filter((r) => r.tarjeta > 0).map((r) => r.razon_social || 'Sin razón social'))];
+  const tarjeta = razones.flatMap((rz) => { const l = orden.filter((r) => r.tarjeta > 0 && (r.razon_social || 'Sin razón social') === rz);
+    return [...l.map((r) => ({ 'Razón social': rz, 'No.': r.numero, Nombre: r.nombre, Grupo: r.grupo, 'Dado de alta': r.dado_alta ? 'Sí' : 'No', Tarjeta: r.tarjeta })),
+      { 'Razón social': `TOTAL ${rz}`, Tarjeta: suma(l, 'tarjeta') }]; });
   const prest = prestamos.filter((p) => num(p.saldo) > 0 || orden.some((r) => r.empleado_id === p.empleado_id && num(r.abono_prestamo)))
     .map((p) => ({ 'No.': p.numero, Nombre: p.nombre, Grupo: p.grupo, Fecha: p.fecha, Monto: num(p.monto), 'Abono semanal': num(p.abono_semanal), Pagado: num(p.pagado), Saldo: num(p.saldo) }));
   const libro = libroXlsx([{ nombre: 'Nómina', filas: detalle }, { nombre: 'Resumen por grupo', filas: resumen },
@@ -229,37 +260,46 @@ function descargarExcel(nom, filas, prestamos, config) {
 }
 
 // ---------- Impresión ----------
-function imprimir(html) {
+function imprimir(html, pagina = '') {
   let caja = document.getElementById('zona-impresion');
   if (!caja) { caja = document.createElement('div'); caja.id = 'zona-impresion'; document.body.appendChild(caja); }
   caja.innerHTML = html;
+  const estilo = document.createElement('style'); estilo.id = 'estilo-pagina'; estilo.textContent = pagina;
+  document.getElementById('estilo-pagina')?.remove(); if (pagina) document.head.appendChild(estilo);
   document.body.classList.add('imprimiendo');
-  const fin = () => { document.body.classList.remove('imprimiendo'); caja.innerHTML = ''; window.removeEventListener('afterprint', fin); };
+  const fin = () => { document.body.classList.remove('imprimiendo'); caja.innerHTML = ''; estilo.remove(); window.removeEventListener('afterprint', fin); };
   window.addEventListener('afterprint', fin);
   window.print();
   setTimeout(fin, 1000);
 }
 
-function sobres(nom, filas, prestamos, config) {
-  const den = config?.denominaciones?.length ? config.denominaciones : [200, 100, 50, 20, 10, 5, 1];
-  const titulo = `Semana ${nom.semana} · ${fechaCorta(nom.fecha_inicio)} al ${fmt.fecha(nom.fecha_fin)}`;
-  const saldo = (id) => prestamos.filter((p) => p.empleado_id === id).reduce((s, p) => s + num(p.saldo), 0);
-  const lin = (t, v, menos = false) => (num(v) ? `<tr><td>${t}</td><td class="num">${menos ? '−' : ''}${pesos(v)}</td></tr>` : '');
+// Etiqueta de sobre (impresora de pegatinas, 3 × 2 pulgadas, una por hoja): número grande, puesto (o grupo) y nombre — como Etiq.docx.
+function etiquetas(filas) {
+  const orden = [...filas].filter((r) => r.efectivo > 0).sort((a, b) => (a.grupo_orden ?? 0) - (b.grupo_orden ?? 0) || (a.numero ?? 0) - (b.numero ?? 0));
+  return `<div class="etiquetas">${orden.map((r) => `<div class="etiqueta"><p class="etq-numero">${r.numero ?? ''}</p>
+    <p class="etq-puesto">${esc(r.puesto || r.grupo || '')}</p><p class="etq-nombre">${esc(r.nombre)}</p></div>`).join('')}</div>`;
+}
+
+// Excel con las columnas del formato de RH (Etiq.xlsx): A grupo … U total.
+function descargarFormatoRh(nom, filas, prestamos) {
   const orden = [...filas].sort((a, b) => (a.grupo_orden ?? 0) - (b.grupo_orden ?? 0) || (a.numero ?? 0) - (b.numero ?? 0));
-  return `<div class="sobres">${orden.map((r) => `<div class="sobre">
-    <p class="sobre-titulo">Pecuaria Real Victoria · Nómina ${esc(titulo)}${nom.estado === 'aplicada' ? '' : ' · BORRADOR'}</p>
-    <p class="sobre-nombre">${r.numero ?? ''} · ${esc(r.nombre)}</p><p class="sobre-grupo">${esc(r.grupo)}${r.puesto ? ` · ${esc(r.puesto)}` : ''}</p>
-    <table><tbody>
-      ${lin('Sueldo', r.salario_semanal)}${lin(`Extras${r.concepto ? ` (${esc(r.concepto)})` : ''}`, r.extras)}
-      ${lin(`Faltas (${num(r.faltas)} día${num(r.faltas) === 1 ? '' : 's'})`, r.faltasImporte, true)}
-      ${lin(`Abono préstamo${saldo(r.empleado_id) ? ` (resta ${pesos(Math.max(0, saldo(r.empleado_id) - (nom.estado === 'aplicada' ? 0 : num(r.abono_prestamo))))})` : ''}`, r.abono_prestamo, true)}
-      ${lin('Infonavit', r.infonavit, true)}${lin(`Otros descuentos${r.motivo_descuento ? ` (${esc(r.motivo_descuento)})` : ''}`, r.otros_descuentos, true)}
-      <tr class="sobre-neto"><td>Neto</td><td class="num">${pesos(r.neto)}</td></tr>
-      ${lin('Depositado en tarjeta', r.tarjeta, true)}
-      <tr class="sobre-efectivo"><td>EFECTIVO EN SOBRE</td><td class="num">${pesos(r.efectivo)}</td></tr>
-    </tbody></table>
-    <p class="sobre-billetes">${billetes(r.efectivo, den).filter(([, c]) => c).map(([d, c]) => `${c} × $${d}`).join(' · ') || '—'}</p>
-    <p class="sobre-firma">Recibí: ______________________________</p></div>`).join('')}</div>`;
+  const debe = (id) => prestamos.some((p) => p.empleado_id === id && num(p.saldo) > 0);
+  const filasRh = orden.map((r) => {
+    const diario = Math.round(num(r.salario_semanal) / 7 * 100) / 100;
+    const extraDias = Math.round(num(r.dias_extra) * num(r.salario_semanal) / 7);
+    const ext = r.percepciones - num(r.salario_semanal) - extraDias;
+    return { '': r.grupo, 'No.': r.numero, Nombre: r.nombre, Puesto: r.puesto || '', Días: 7, Diario: diario, SUELDO: num(r.salario_semanal),
+      DIA: extraDias || '', 'EXT O CARG': ext || '', PRESTAMO: num(r.prestamo_nuevo) || '', Concepto: [r.concepto, r.motivo_descuento, r.gracia ? 'SIN ABONO (GRACIA)' : ''].filter(Boolean).join(' · '),
+      ' ': '', '  ': '', Infonavit: num(r.infonavit) ? `INF ${num(r.infonavit)}` : '', Préstamo: debe(r.empleado_id) || num(r.prestamo_nuevo) ? 'PRESTAMO' : '',
+      Percepciones: r.percepciones + num(r.prestamo_nuevo), ABONO: r.abono || '', 'DIA ': r.faltasImporte || '', INFONAVIT: num(r.infonavit) || '',
+      TARJETA: r.tarjeta || '', TOTAL: r.efectivo };
+  });
+  const libro = libroXlsx([{ nombre: `Semana ${nom.semana}`, filas: filasRh }]);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(libro);
+  a.download = `Nomina_formato_RH_semana_${nom.semana}_${nom.anio}.xlsx`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 
 function firmas(nom, filas) {
