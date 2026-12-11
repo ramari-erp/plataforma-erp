@@ -33,3 +33,21 @@ set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b1';
 select guardar_compra(jsonb_build_object('fecha', '2026-12-10', 'proveedor_nombre', 'TRANSPORTES DEL BAJIO', 'empresa_factura_id', 1, 'destino', 'planta'),
   jsonb_build_array(jsonb_build_object('producto_nuevo', 'FLETE TORTON GDL-TEPA', 'cantidad', 1, 'precio', 5200, 'rubro', 'fletes'))) as c2 \gset
 select r.producto_id = :flete as va_al_catalogo from compra_renglones r where r.compra_id = :c2;
+-- 0057: productos repetidos
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b4';
+select a_nombre, b_nombre, motivo from productos_parecidos() where a_nombre like 'ARANDELA%' or a_nombre like 'MIX PROTECTIVE%' or a_nombre like 'TUBO%';
+select id as arandela from productos_compra where nombre = 'ARANDELA' \gset
+select id as arandelas from productos_compra where nombre = 'ARANDELAS' \gset
+select fusionar_productos_compra(:arandela, array[:arandelas]) as juntados;
+select activo from productos_compra where id = :arandelas;
+select nombre_catalogo from v_nombres_productos where nombre = 'ARANDELAS';
+select count(*) as ya_no_sugiere from productos_parecidos() where a_nombre like 'ARANDELA%';
+select id as solda from productos_compra where nombre = 'SOLDADURA' \gset
+select id as soldadora from productos_compra where nombre = 'SOLDADORA' \gset
+select marcar_productos_distintos(:solda, :soldadora);
+select count(*) as distintos_no_salen from productos_parecidos() where a_nombre = 'SOLDADURA';
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b1';
+\set ON_ERROR_STOP 0
+-- ERROR esperado 4: solo el administrador junta productos
+select fusionar_productos_compra(:solda, array[:soldadora]);
+\set ON_ERROR_STOP 1

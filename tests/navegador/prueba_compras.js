@@ -145,6 +145,20 @@ const txt2 = async (pg, s) => (await pg.textContent(s)).replace(/\s+/g, ' ').tri
     await pg.click('#tabla-productos tr[data-id="1"] [data-agregar-nombre]'); await pg.waitForFunction(() => window.__otroNombre);
     console.log(nombre, 'otro nombre:', JSON.stringify(await pg.evaluate(() => window.__otroNombre)));
     await pg.goto('http://local/#/compras/compras'); await pg.goto('http://local/#/compras/productos'); await pg.waitForSelector('#tabla-productos');
+    // Repetidos del catálogo
+    await pg.waitForSelector('#tabla-prod-parecidos');
+    await pg.click('#tabla-prod-parecidos tr[data-a="2"] [data-distintos]'); await pg.waitForFunction(() => window.__prodDistintos);
+    await pg.waitForSelector('#tabla-prod-parecidos'); await pg.click('#tabla-prod-parecidos tr[data-a="2"] [data-quedar="b"]'); await pg.waitForFunction(() => window.__fusionProd);
+    await pg.fill('#filtros-productos [name=buscar]', ''); await pg.waitForTimeout(100);
+    await pg.check('#tabla-productos tr[data-id="3"] [data-marcar]');
+    console.log(nombre, 'barra juntar:', await txt2(pg, '#cuantos-marcados'));
+    await pg.fill('#juntar-marcados [name=destino_marcados]', 'honorarios'); await pg.waitForSelector('.sugerencias:not(.oculto) li');
+    await pg.click('.sugerencias:not(.oculto) li'); await pg.click('[data-juntar-marcados]');
+    await pg.waitForFunction(() => window.__fusionProd.length > 1);
+    console.log(nombre, 'repetidos:', JSON.stringify(await pg.evaluate(() => [window.__prodDistintos, window.__fusionProd])));
+    await scroll('productos repetidos');
+    await pg.screenshot({ path: `${OUT}/${nombre}-productos-repetidos.png`, fullPage: true });
+    await pg.goto('http://local/#/compras/compras'); await pg.goto('http://local/#/compras/productos'); await pg.waitForSelector('#tabla-productos');
     await pg.fill('#filtros-productos [name=buscar]', 'honorarios'); await pg.waitForTimeout(100);
     await pg.click('#tabla-productos tr[data-id="4"] [data-aceptar]'); await pg.waitForTimeout(150);
     console.log(nombre, 'producto aceptado:', JSON.stringify(await pg.evaluate(() => window.__productos)));

@@ -449,3 +449,4 @@ input.sin-elegir { border-color: var(--alerta); box-shadow: 0 0 0 1px var(--aler
 .boton-x { border: 0; background: none; cursor: pointer; color: var(--texto-suave); padding: 0 2px; font-size: 1rem; line-height: 1; }
 .relacionar { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
 .relacionar input { flex: 1; min-width: 180px; }
+.oculto-visual { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

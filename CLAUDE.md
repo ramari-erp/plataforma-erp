@@ -169,6 +169,10 @@ Todo en español: tablas, columnas, interfaz y mensajes.
   existente, sus `compra_renglones` se mueven y el nuevo queda inactivo; trigger `redirigir_producto` manda al catálogo los renglones que vuelvan a
   traer ese producto inactivo. `agregar_nombre_producto()` / `quitar_nombre_producto()` (compras). buscador.js busca y `exacto()` reconoce `otros`
   (los nombres alternos), así el XML encuentra el producto por el nombre de la factura.
+  Repetidos (0057, admin, Compras → Productos): `productos_parecidos()` (`clave_producto()`: sin signos, número y letras separados, LTS/LT, KGS/KG,
+  PZAS/PZA; igual sin espacios, mismas palabras o letra cambiada con los MISMOS números; no sugiere si solo cambia una letra suelta), `productos_distintos`
+  + `marcar_productos_distintos()`, `fusionar_productos_compra(conservar, quitar[])` (hereda rubro/unidad/código y usa relacionar_producto_compra).
+  Pantalla: posibles repetidos, "Es repetido de…" por producto y marcar varios → "Juntar los marcados en…".
   Berries (0038): `facturar_ventas(numero, empresa, fecha, ventas[])` = una factura para varias ventas (cada venta guarda su parte);
   Cobranza → estado de cuenta "Una factura para varias ventas" y en el pago "Pagar la factura completa".
 - Respaldos (0046, respaldos.js + xlsx.js; menú solo admin y director): `respaldo_mes(desde, hasta)` = JSON con una lista por hoja (ventas,
