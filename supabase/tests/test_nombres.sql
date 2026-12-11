@@ -61,3 +61,9 @@ select relacionar_producto_compra((select id from productos_compra where nombre 
 select p.activo, m.nombre as materia_prima from productos_compra p join materias_primas m on m.id = p.materia_prima_id where p.nombre = 'VIMIFOS 21%';
 select nombre, nombre_catalogo, clave like 'mp:%' as es_mp from v_nombres_productos where nombre = 'VIMIFOS 21%';
 select count(*) as planta_despues from costos_detalle('2026-12-10', '2026-12-10') where tipo = 'planta' and rubro = 'alimento';
+-- 0059: el usuario de compras (sin permiso de almacén) ve los almacenes y artículos para comprar con destino almacén
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b1';
+select count(*) > 0 as ve_almacenes from almacenes;
+select count(*) > 0 as ve_articulos from articulos;
+reset role;

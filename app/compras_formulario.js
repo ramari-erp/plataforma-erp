@@ -32,7 +32,7 @@ export function formularioCompra(zona, ctx, { compra = null, detalle = null, alG
     <fieldset class="margen-arriba"><legend>¿A dónde va?</legend>
       <div class="selector-modo">${DESTINOS.map(([v, n]) => `<label><input type="radio" name="destino" value="${v}" ${c.destino === v ? 'checked' : ''} ${recibida ? 'disabled' : ''}> ${n}</label>`).join('')}</div>
       <div class="rejilla">
-        <label class="d-almacen">Almacén<select name="almacen_id">${opciones(ctx.almacenes.map((a) => [a.id, a.nombre]), c.almacen_id)}</select></label>
+        <label class="d-almacen">Almacén<select name="almacen_id">${opciones(ctx.almacenes.map((a) => [a.id, a.nombre]), c.almacen_id, ctx.almacenes.length ? undefined : 'No hay almacenes que puedas ver')}</select></label>
         <label class="d-granja">Granja<select name="granja_id">${opciones(ctx.granjas.map((g) => [g.id, g.nombre]), c.granja_id, 'Elige…')}</select></label>
         <label class="d-granja">Área<select name="area">${opciones(AREAS, c.area || '')}</select></label>
         <label class="d-granja d-pollita">Pollita para la parvada<select name="lote_id">${opciones(ctx.parvadas.map((p) => [p.lote_id, `${p.codigo} (${p.granja || ''})`]), c.lote_id, 'No es pollita')}</select></label>

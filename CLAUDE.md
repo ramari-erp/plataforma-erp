@@ -176,6 +176,7 @@ Todo en español: tablas, columnas, interfaz y mensajes.
   Materia prima (0058): `relacionar_producto_compra(nuevo, 'mp:ID')` liga el producto a la materia prima (`productos_compra.materia_prima_id`, sigue activo;
   su nombre queda en `nombres_productos.materia_prima_id`); `quitar_materia_prima_producto()`. Una compra destino planta de ese producto NO suma al costo de
   planta en `costos_detalle` (la MP entra por la llegada; la factura se paga aplicando el egreso a la llegada). El formulario de compra avisa.
+  0059: `almacenes` y `articulos` también los lee `puede_ver('compras')` (compra con destino almacén); `api.articulos()` pagina de 1,000 en 1,000.
   Berries (0038): `facturar_ventas(numero, empresa, fecha, ventas[])` = una factura para varias ventas (cada venta guarda su parte);
   Cobranza → estado de cuenta "Una factura para varias ventas" y en el pago "Pagar la factura completa".
 - Respaldos (0046, respaldos.js + xlsx.js; menú solo admin y director): `respaldo_mes(desde, hasta)` = JSON con una lista por hoja (ventas,

@@ -325,7 +325,14 @@ export const api = {
   async misGranjas() { return ok(await sb.from('perfil_granjas').select('granja_id')); },
   async granjasUsuario(perfil) { return ok(await sb.from('perfil_granjas').select('granja_id').eq('perfil_id', perfil)); },
   async guardarGranjasUsuario(perfil, granjas) { return ok(await sb.rpc('guardar_granjas_usuario', { p_perfil: perfil, p_granjas: granjas })); },
-  async articulos() { return ok(await sb.from('articulos').select('id,codigo,nombre,unidad,categoria,minimo,revisado,activo,piezas_por_paquete,presentacion').order('nombre')); },
+  async articulos() {   // de 1,000 en 1,000 (Supabase entrega máximo 1,000 por consulta)
+    const todos = [];
+    for (let desde = 0; ; desde += 1000) {
+      const parte = ok(await sb.from('articulos').select('id,codigo,nombre,unidad,categoria,minimo,revisado,activo,piezas_por_paquete,presentacion').order('nombre').order('id').range(desde, desde + 999));
+      todos.push(...parte);
+      if (parte.length < 1000) return todos;
+    }
+  },
   async crearArticulo({ nombre, unidad, categoria, codigo, minimo }) {
     return ok(await sb.rpc('crear_articulo', { p_nombre: nombre, p_unidad: unidad, p_categoria: categoria, p_codigo: codigo || null, p_minimo: minimo ?? null }));
   },
